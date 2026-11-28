@@ -46,6 +46,14 @@ else
         $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) does not work with the given $(_TCH_FLAGS_VAR_$(_TCH_D)): $(_TCH_D_GIVEN_ERROR))
     endif
     override _TCH_D_WORKING_FLAGS := $(_TCH_GIVEN_FLAGS_$(_TCH_D))
+    # Keep the build's own flags that pick the architecture, alone where the
+    # given flags clash with them, as -mcmodel=medium does with -m32.
+    ifneq ($(TCH_TARGET_FLAGS),)
+        override _TCH_D_WORKING_FLAGS := $(_TCH_GIVEN_FLAGS_$(_TCH_D)) $(TCH_TARGET_FLAGS)
+        ifneq ($(call _TCH_COMPILE_ERROR,$(_TCH_D),$(_TCH_D_WORKING_FLAGS)),)
+            override _TCH_D_WORKING_FLAGS := $(TCH_TARGET_FLAGS)
+        endif
+    endif
 endif
 # Check the macro for the architecture with the flags that work, as some
 # select the architecture.

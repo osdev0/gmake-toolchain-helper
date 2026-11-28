@@ -83,6 +83,12 @@ These are set before including `check.mk`:
 - `TCH_TARGET_MACRO`: the macro that compilers define for the architecture
   to build for, given as `NAME`, or as `NAME=VALUE` for a value too (e.g.
   `__x86_64__` or `__riscv_xlen=64`), which each driver is checked for.
+- `TCH_TARGET_FLAGS`: those of the build's own flags that pick that
+  architecture (e.g. `-m32`, with which x86-64 compilers build for ia32).
+  Where the build's own flags fail, the macro is checked with the given
+  flags and these, or with these alone where the given flags clash with
+  them, so that a compiler these make target the architecture is not said
+  to target another.
 - `TCH_ARCH`: the name of that architecture, which the error gives when a
   driver does not define the macro.
 - `TCH_CROSS_HINT`: what that error tells the user, such as how to pick a
@@ -112,7 +118,8 @@ For each driver:
   given.
 - It checks that the driver compiles with its flags, and if it does not,
   whether the driver itself, the given flags, the architecture it targets,
-  by `TCH_TARGET_MACRO`, or the build's own flags are at fault.
+  by `TCH_TARGET_MACRO` and `TCH_TARGET_FLAGS`, or the build's own flags
+  are at fault.
 - It checks that the driver emits ELF objects, but for Clang given a
   target, which is taken to be an ELF one.
 
