@@ -59,7 +59,9 @@ endif
 # select the architecture.
 ifneq ($(TCH_TARGET_MACRO),)
     ifeq ($(call _TCH_DEFINES,$(_TCH_D),$(TCH_TARGET_MACRO),$(_TCH_D_WORKING_FLAGS)),)
-        override _TCH_D_MACHINE := $(shell $($(_TCH_D)) -dumpmachine 2>/dev/null)
+        # Named with the given flags, as some pick the target, like Clang's
+        # --target.
+        override _TCH_D_MACHINE := $(shell $($(_TCH_D)) $(_TCH_GIVEN_FLAGS_$(_TCH_D)) -dumpmachine 2>/dev/null)
         $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) $(if $(_TCH_D_MACHINE),targets $(_TCH_D_MACHINE) and not,does not target) $(or $(TCH_ARCH),the architecture to build for)$(if $(TCH_CROSS_HINT),: $(TCH_CROSS_HINT)))
     endif
 endif
