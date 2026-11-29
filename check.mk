@@ -12,25 +12,38 @@ endif
 override _TCH_PICKED_BY := $(strip $(foreach v,$(TCH_SELECTORS),$(if $(filter-out default file undefined,$(origin $(v))),$(v)=$($(v)))))
 
 $(foreach _TCH_D,$(TCH_DRIVERS),$(eval include $(_TCH_DIR)driver.mk))
+$(foreach _TCH_T,$(TCH_TOOLS),$(eval include $(_TCH_DIR)tool.mk))
 
-# Have Clang link with LLD unless the linker flags pick another linker.
-ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
+# The flag that picks the linker, which is --ld-path, of Clang's, over any
+# -fuse-ld. Have Clang link with LLD if there is none.
+override _TCH_LD_FLAGS := $(filter -fuse-ld=% --ld-path=%,$(_TCH_LINK_COMMAND))
+override _TCH_PICKS_LD := $(lastword $(or $(filter --ld-path=%,$(_TCH_LD_FLAGS)),$(_TCH_LD_FLAGS)))
+override _TCH_DEFAULT_LD :=
+ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG)$(_TCH_PICKS_LD),1)
+    override _TCH_DEFAULT_LD := -fuse-ld=lld
     override LDFLAGS := \
-        -fuse-ld=lld \
+        $(_TCH_DEFAULT_LD) \
         $(LDFLAGS)
+endif
+
+# Compiler flags are linked with too, for LTO, so keep Clang from warning of
+# those that go unused.
+ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
+    override LDFLAGS += -Wno-unused-command-line-argument
 endif
 
 # Some drivers ignore -fuse-ld on some targets, so look for the name of the
 # linker asked for in the banner of the one that runs, on each use.
-override _TCH_FUSE_LD := $(lastword $(filter -fuse-ld=%,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS)))
+override _TCH_FUSE_LD := $(filter -fuse-ld=%,$(_TCH_PICKS_LD) $(_TCH_DEFAULT_LD))
 # The name is the part after any target, as in aarch64-linux-ld.bfd, and
 # before any version, as in ld.lld-18.
 override _TCH_FUSE_LD_WORDS := $(subst -, ,$(notdir $(patsubst -fuse-ld=%,%,$(_TCH_FUSE_LD))))
 override _TCH_FUSE_LD_NAME := $(patsubst ld.%,%,$(firstword $(filter ld ld.%,$(_TCH_FUSE_LD_WORDS)) $(_TCH_FUSE_LD_WORDS)))
 # GNU ld calls itself ld, not bfd.
 override _TCH_LD_BANNER_NAME := $(patsubst bfd,ld,$(_TCH_FUSE_LD_NAME))
-override _TCH_LD_VERSION = $(shell LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,--version 2>/dev/null | head -n 1)
-override _TCH_RUNS_FUSE_LD = $(shell ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(_TCH_LD_BANNER_NAME)([^[:alnum:]]|$$)'; echo $$?)
+override _TCH_LD_VERSION_OF = $(shell $(call _TCH_LINK_NOTHING,$(1)) 2>/dev/null | head -n 1)
+override _TCH_LD_VERSION = $(call _TCH_LD_VERSION_OF,$(_TCH_LINK_COMMAND))
+override _TCH_RUNS_FUSE_LD = $(if $(_TCH_LD_BANNER_NAME),$(shell ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(_TCH_LD_BANNER_NAME)([^[:alnum:]]|$$)'; echo $$?),1)
 
 # The flags that make Clang link for another target, if it needs them.
 override _TCH_LINK_TARGET_FLAGS :=
@@ -70,15 +83,28 @@ ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
     endif
 endif
 
-# The same for linking, once Clang has a linker it can run. If the linker
+# Check that the linker is a supported one, going by its banner, and not too
+# old for the build, whose flags it may be too old to take. One that prints
+# no banner even without them is checked below.
+override _TCH_LD_BANNER := $(or $(_TCH_LD_VERSION),$(call _TCH_LD_VERSION_OF,$($(_TCH_LINK)) $(_TCH_LINK_TARGET_FLAGS) $(_TCH_DEFAULT_LD) -nostdlib $(_TCH_GIVEN_FLAGS_$(_TCH_LINK)) $(_TCH_GIVEN_LDFLAGS) $(_TCH_PICKS_LD)))
+override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n 's/.*LLD \([0-9][0-9.]*\).*/\1/p')
+ifeq ($(_TCH_LLD_VERSION)$(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
+    $(error The linker is not GNU ld, gold, or LLD, but $(_TCH_LD_BANNER))
+endif
+ifneq ($(call _TCH_IS_OLDER,$(_TCH_LLD_VERSION),$(TCH_MIN_LLD)),)
+    $(error The linker is LLD $(_TCH_LLD_VERSION): this build needs LLD $(TCH_MIN_LLD) or later)
+endif
+
+# Check that linking works, once Clang has a linker it can run. If the linker
 # does not work, find out whether it fails even with just the flags that
-# pick it, or whether LTO or the given LDFLAGS are at fault.
+# pick it, or whether LTO, the given flags, or the build's own are at fault.
+override _TCH_LINK_LTO := $(call _TCH_LTO,$(_TCH_LINK_COMMAND))
 override _TCH_FLAGS_LINK_ERROR := $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS))
 ifneq ($(_TCH_FLAGS_LINK_ERROR),)
-    override _TCH_BARE_LINK_ERROR := $(call _TCH_LINK_ERROR,$(_TCH_LINK_TARGET_FLAGS) $(_TCH_FUSE_LD) -nostdlib)
+    override _TCH_BARE_LINK_ERROR := $(call _TCH_LINK_ERROR,$(_TCH_LINK_TARGET_FLAGS) $(_TCH_PICKS_LD) $(_TCH_DEFAULT_LD) -nostdlib)
     ifneq ($(_TCH_BARE_LINK_ERROR),)
-        ifneq ($(filter -fuse-ld=%,$(_TCH_GIVEN_FLAGS_$(_TCH_LINK)) $(_TCH_GIVEN_LDFLAGS)),)
-            $(error The linker $(_TCH_FUSE_LD) picks does not work: $(_TCH_BARE_LINK_ERROR))
+        ifneq ($(_TCH_PICKS_LD),)
+            $(error The linker $(_TCH_PICKS_LD) picks does not work: $(_TCH_BARE_LINK_ERROR))
         else
             # LLD links for every architecture, so it cannot be run.
             ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
@@ -88,17 +114,27 @@ ifneq ($(_TCH_FLAGS_LINK_ERROR),)
             endif
         endif
     endif
-    ifeq ($(TCH_$(_TCH_LINK)_LTO),1)
+    ifeq ($(_TCH_LINK_LTO),1)
         ifeq ($(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS) -fno-lto),)
             $(error LTO does not work with this compiler and linker: $(_TCH_FLAGS_LINK_ERROR))
         endif
     endif
-    ifneq ($(_TCH_GIVEN_LDFLAGS),)
-        ifeq ($(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(filter-out $(_TCH_GIVEN_LDFLAGS),$(LDFLAGS))),)
-            $(error The linker does not work with the given LDFLAGS: $(_TCH_FLAGS_LINK_ERROR))
+    override _TCH_GIVEN_LINK_ERROR := $(call _TCH_LINK_ERROR,$(_TCH_LINK_TARGET_FLAGS) $(_TCH_DEFAULT_LD) -nostdlib $(_TCH_GIVEN_FLAGS_$(_TCH_LINK)) $(_TCH_GIVEN_LDFLAGS))
+    override _TCH_NOT_GIVEN_LDFLAGS := $(_TCH_LINK_TARGET_FLAGS) $(_TCH_PICKS_LD) $(_TCH_DEFAULT_LD) -nostdlib $(_TCH_GIVEN_FLAGS_$(_TCH_LINK))
+    # If both the given flags and the build's own work alone, they clash, and
+    # the given ones are at fault.
+    ifeq ($(_TCH_GIVEN_LINK_ERROR),)
+        override _TCH_ADDED_LDFLAGS := $(call _TCH_ADDED,$(LDFLAGS),$(_TCH_GIVEN_LDFLAGS)) $(_TCH_PICKS_LD)
+        ifneq ($(call _TCH_LINK_ERROR,$(call _TCH_ADDED,$(call _TCH_FLAGS,$(_TCH_LINK)),$(_TCH_GIVEN_FLAGS_$(_TCH_LINK))) $(_TCH_ADDED_LDFLAGS)),)
+            $(error The linker does not take the flags this build adds: $(_TCH_FLAGS_LINK_ERROR))
         endif
+        override _TCH_GIVEN_LINK_ERROR := $(_TCH_FLAGS_LINK_ERROR)
+        override _TCH_NOT_GIVEN_LDFLAGS := $(call _TCH_FLAGS,$(_TCH_LINK)) $(_TCH_ADDED_LDFLAGS)
     endif
-    $(error The linker does not work: $(_TCH_FLAGS_LINK_ERROR))
+    ifneq ($(call _TCH_LINK_ERROR,$(_TCH_NOT_GIVEN_LDFLAGS)),)
+        $(error The linker does not work with the given $(_TCH_FLAGS_VAR_$(_TCH_LINK)): $(_TCH_GIVEN_LINK_ERROR))
+    endif
+    $(error The linker does not work with the given LDFLAGS: $(_TCH_GIVEN_LINK_ERROR))
 endif
 
 # Check that the linker asked for is the one that runs, in any case.
@@ -112,7 +148,7 @@ endif
 # linker, the driver that links, and whether it hands the linker a plugin.
 override _TCH_LTO_DRIVERS := $(foreach d,$(TCH_DRIVERS),$(if $(filter 1,$(TCH_$(d)_LTO)),$(d)))
 ifneq ($(_TCH_LTO_DRIVERS),)
-    override _TCH_LLD_MAJOR := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | sed -n 's/.*LLD \([0-9][0-9]*\).*/\1/p')
+    override _TCH_LLD_MAJOR := $(firstword $(subst ., ,$(_TCH_LLD_VERSION)))
     override _TCH_LINK_MAJOR := $(call _TCH_MAJOR,$(_TCH_LINK))
     override _TCH_LD_PLUGIN := $(shell ! $(_TCH_LINK_COMMAND) -Wl,--version $(_TCH_PRINT_COMMANDS) 2>&1 | grep '^ ' | tail -n 1 | grep -qE ' "?-plugin"? '; echo $$?)
     $(foreach _TCH_D,$(_TCH_LTO_DRIVERS),$(eval include $(_TCH_DIR)lto.mk))
