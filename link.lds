@@ -34,6 +34,24 @@ SECTIONS
         *(.note.gnu.build-id)
     } :rodata
 
+    /* Old LLDs leave these empty where they are placed, which old objcopies do
+       not take. */
+    .rela.plt : {
+        *(.rela.plt)
+    } :rodata
+
+    .rela.dyn : {
+        *(.rela.*)
+    } :rodata
+
+    .rel.plt : {
+        *(.rel.plt)
+    } :rodata
+
+    .rel.dyn : {
+        *(.rel.*)
+    } :rodata
+
     . = ALIGN(0x1000);
 
     .data : {

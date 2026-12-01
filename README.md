@@ -141,6 +141,10 @@ stand as conditions.
   supports the flag.
 - `$(call TCH_LINKER_HAS_Z_FLAG,keyword)` expands to `-Wl,-z,keyword` if the
   linker supports the keyword.
+- `$(call TCH_DRIVER_LINKS_WITH,flags)` expands to the flags if the driver that
+  links links a test program correctly with them, and the build's other
+  commands take it, for flags that change what is linked (e.g.
+  `-Wl,--pack-dyn-relocs=relr`).
 - `$(call TCH_COMPILE,driver,flags)` expands to a shell command that compiles a
   trivial source with the driver, its flags, and those given (e.g. `-S -o -`),
   printing no diagnostics. A third argument gives another source (e.g. `-`).

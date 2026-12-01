@@ -177,4 +177,5 @@ override _TCH_DEFINES = $(if $(filter 0,$(shell $(call _TCH_RUN,$(1),$(3)) -dM -
 # $(call _TCH_MAJOR,driver).
 override _TCH_MAJOR = $(shell $(call TCH_COMPILE,$(1),-dM -E) | sed -n 's/^.define $(if $(filter 1,$(TCH_$(1)_IS_CLANG)),__clang_major__,__GNUC__) //p')
 
+include $(_TCH_DIR)test.mk
 $(foreach _TCH_D,$(TCH_DRIVERS),$(eval include $(_TCH_DIR)target.mk))
