@@ -11,14 +11,28 @@ override _TCH_DEFAULT_GOAL := $(.DEFAULT_GOAL)
 # the files depending on it would otherwise reach it.
 $(foreach f,$(TCH_RECORDS),$(eval $(f): override $(notdir $(f)) := $$($(notdir $(f)))))
 
+define _TCH_NEWLINE
+
+
+endef
+
+# A value that a record holds, as it reads back, used as
+# $(call _TCH_RECORD,value), and the recipe writing it, used as
+# $(call _TCH_WRITE,value,redirection): in pieces, if it is long, as systems
+# limit what a command takes.
+override _TCH_RECORD = $(if $(word 201,$(1)),$(wordlist 1,200,$(1)) $(call _TCH_RECORD,$(wordlist 201,$(words $(1)),$(1))),$(1))
+override _TCH_WRITE = @printf '%s\n' '$(subst ','\'',$(if $(word 201,$(1)),$(wordlist 1,200,$(1)),$(1)))' $(2) $@$(if $(word 201,$(1)),$(_TCH_NEWLINE)$(call _TCH_WRITE,$(wordlist 201,$(words $(1)),$(1)),>>))
+override _TCH_DIFFER = $(subst x$(1),,x$(2))$(subst x$(2),,x$(1))
+unexport _TCH_NEWLINE _TCH_RECORD _TCH_WRITE _TCH_DIFFER
+
 # Remake the records that differ, compared here rather than by a recipe run
 # every time, so that make can still tell when there is nothing to be done.
-override _TCH_CHANGED_RECORDS := $(foreach f,$(TCH_RECORDS),$(shell test "x$$(cat $(f) 2>/dev/null)" = 'x$(subst ','\'',$($(notdir $(f))))' || echo $(f)))
+override _TCH_CHANGED_RECORDS := $(foreach f,$(TCH_RECORDS),$(if $(call _TCH_DIFFER,$(shell cat $(f) 2>/dev/null),$(call _TCH_RECORD,$($(notdir $(f))))),$(f)))
 .PHONY: _TCH_FORCE
 _TCH_FORCE:
 $(_TCH_CHANGED_RECORDS): _TCH_FORCE
 $(TCH_RECORDS):
 	@mkdir -p "$(dir $@)"
-	@printf '%s\n' '$(subst ','\'',$($(notdir $@)))' > $@
+	$(call _TCH_WRITE,$($(notdir $@)),>)
 
 .DEFAULT_GOAL := $(_TCH_DEFAULT_GOAL)
