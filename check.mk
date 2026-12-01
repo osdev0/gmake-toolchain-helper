@@ -42,8 +42,14 @@ override _TCH_FUSE_LD_NAME := $(patsubst ld.%,%,$(firstword $(filter ld ld.%,$(_
 override _TCH_LD_BANNER_NAME := $(patsubst bfd,ld,$(_TCH_FUSE_LD_NAME))
 override _TCH_LD_VERSION_OF = $(shell $(call _TCH_LINK_NOTHING,$(1)) 2>/dev/null | head -n 1)
 override _TCH_LD_VERSION = $(call _TCH_LD_VERSION_OF,$(_TCH_LINK_COMMAND))
-override _TCH_RUNS_FUSE_LD = $(if $(_TCH_LD_BANNER_NAME),$(shell $(_TCH_SH) ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(_TCH_LD_BANNER_NAME)([^[:alnum:]]|$$)'; echo $$?),1)
-unexport _TCH_LD_VERSION_OF _TCH_LD_VERSION _TCH_RUNS_FUSE_LD
+override _TCH_RUNS_LD_NAMED = $(if $(1),$(shell $(_TCH_SH) ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(1)([^[:alnum:]]|$$)'; echo $$?),1)
+# A path can have any name, and ld is LLD on some systems, so look for what it
+# prints itself, if it runs, and for the name only if it is not a path.
+override _TCH_FUSE_LD_COMMAND := $(filter /% ld,$(patsubst -fuse-ld=%,%,$(_TCH_FUSE_LD)))
+override _TCH_FUSE_LD_BANNER := $(if $(_TCH_FUSE_LD_COMMAND),$(shell LC_ALL=C $(_TCH_FUSE_LD_COMMAND) --version 2>/dev/null </dev/null | head -n 1))
+override _TCH_RUNS_LD_LIKE = $(if $(subst x$(1),,x$(2))$(subst x$(2),,x$(1)),,1)
+override _TCH_RUNS_FUSE_LD = $(if $(if $(_TCH_FUSE_LD_BANNER),$(call _TCH_RUNS_LD_LIKE,$(_TCH_FUSE_LD_BANNER),$(_TCH_LD_VERSION))),1,$(if $(and $(filter /%,$(_TCH_FUSE_LD_COMMAND)),$(_TCH_FUSE_LD_BANNER)),0,$(call _TCH_RUNS_LD_NAMED,$(_TCH_LD_BANNER_NAME))))
+unexport _TCH_LD_VERSION_OF _TCH_LD_VERSION _TCH_RUNS_LD_NAMED _TCH_RUNS_LD_LIKE _TCH_RUNS_FUSE_LD
 
 # The flags that make Clang link for another target, if it needs them.
 override _TCH_LINK_TARGET_FLAGS :=
