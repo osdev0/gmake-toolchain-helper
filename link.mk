@@ -1,13 +1,13 @@
-# Part of gmake-toolchain-helper (see README.md). Included after check.mk,
-# once the flags are final, it checks that the linker links correctly, as
-# some link wrongly without failing.
+# Part of gmake-toolchain-helper (see README.md). Included after check.mk, once
+# the flags are final, it checks that the linker links correctly, as some link
+# wrongly without failing.
 
 ifeq ($(origin _TCH_LLD_VERSION),undefined)
     $(error check.mk must be included before link.mk)
 endif
 
-# Flags that the test program is not linked with: the build's linker script,
-# as it has its own, those for LTO, as it is linked without, those that need a
+# Flags that the test program is not linked with: the build's linker script, as
+# it has its own, those for LTO, as it is linked without, those that need a
 # runtime, print more, or write other files, those that make the linker
 # stricter, and libraries and objects, which may not be built yet. Those of the
 # linker itself are named without a "-Wl,".
@@ -50,8 +50,8 @@ $(foreach f,$(addprefix -Wl$(_TCH_COMMA),$(_TCH_TEST_NOT_WITH_LD)),$(eval overri
 override _TCH_TEST_FLAGS := $(filter-out $(_TCH_TEST_NOT_WITH) $(addsuffix %,$(addprefix -Wl$(_TCH_COMMA),$(_TCH_TEST_NOT_WITH_LD))),$(_TCH_TEST_FLAGS))
 
 # Link the test program. The assertions in its linker script fail the link
-# where it goes wrong, but for relocations that the linker does not know,
-# which some only mention, so take any mention for a failure.
+# where it goes wrong, but for relocations that the linker does not know, which
+# some only mention, so take any mention for a failure.
 override _TCH_TEST_COMMAND := \
     LC_ALL=C $($(_TCH_LINK)) \
     $(_TCH_TEST_FLAGS) \

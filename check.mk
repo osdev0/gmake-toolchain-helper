@@ -1,14 +1,14 @@
-# Part of gmake-toolchain-helper (see README.md). Included after init.mk,
-# once the build has added its own flags, it checks that each driver works
-# with them, and the linker with the driver that links, and says why they
-# do not, and gives Clang its target.
+# Part of gmake-toolchain-helper (see README.md). Included after init.mk, once
+# the build has added its own flags, it checks that each driver works with
+# them, and the linker with the driver that links, and says why they do not,
+# and gives Clang its target.
 
 ifeq ($(origin _TCH_GIVEN_LDFLAGS),undefined)
     $(error init.mk must be included before check.mk)
 endif
 
-# The variables the user set that pick the compilers, named when one
-# cannot be found.
+# The variables the user set that pick the compilers, named when one cannot be
+# found.
 override _TCH_PICKED_BY := $(strip $(foreach v,$(TCH_SELECTORS),$(if $(filter-out default file undefined,$(origin $(v))),$(v)=$($(v)))))
 
 $(foreach _TCH_D,$(TCH_DRIVERS),$(eval include $(_TCH_DIR)driver.mk))
@@ -35,8 +35,8 @@ endif
 # Some drivers ignore -fuse-ld on some targets, so look for the name of the
 # linker asked for in the banner of the one that runs, on each use.
 override _TCH_FUSE_LD := $(filter -fuse-ld=%,$(_TCH_PICKS_LD) $(_TCH_DEFAULT_LD))
-# The name is the part after any target, as in aarch64-linux-ld.bfd, and
-# before any version, as in ld.lld-18.
+# The name is the part after any target, as in aarch64-linux-ld.bfd, and before
+# any version, as in ld.lld-18.
 override _TCH_FUSE_LD_WORDS := $(subst -, ,$(notdir $(patsubst -fuse-ld=%,%,$(_TCH_FUSE_LD))))
 override _TCH_FUSE_LD_NAME := $(patsubst ld.%,%,$(firstword $(filter ld ld.%,$(_TCH_FUSE_LD_WORDS)) $(_TCH_FUSE_LD_WORDS)))
 # GNU ld calls itself ld, not bfd.
@@ -49,18 +49,17 @@ override _TCH_RUNS_FUSE_LD = $(if $(_TCH_LD_BANNER_NAME),$(shell ! printf '%s\n'
 override _TCH_LINK_TARGET_FLAGS :=
 
 ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
-    # Clang hands freestanding links over to another compiler driver on
-    # some targets. Look for the linker flags being passed on as they
-    # are, which a linker Clang runs itself would be given translated,
-    # as the driver it picks need not be named "gcc" at all. The check
-    # is made again below, so it runs on each use.
+    # Clang hands freestanding links over to another compiler driver on some
+    # targets. Look for the linker flags being passed on as they are, which a
+    # linker Clang runs itself would be given translated, as the driver it
+    # picks need not be named "gcc" at all. The check is made again below, so
+    # it runs on each use.
     override _TCH_LINKS_VIA_DRIVER = $(shell ! $(_TCH_LINK_COMMAND) -Wl,--version $(_TCH_PRINT_COMMANDS) 2>&1 | grep '^ "' | tail -n 1 | grep -q -- '-Wl,'; echo $$?)
 
-    # If it does, or runs another linker, as Clang 10 and older do for
-    # RISC-V, link as for Linux on the same architecture, where Clang itself
-    # runs the linker asked for, and keep that target's configuration files
-    # out. The flag is looked for by compiling, as linking is not checked
-    # yet.
+    # If it does, or runs another linker, as Clang 10 and older do for RISC-V,
+    # link as for Linux on the same architecture, where Clang itself runs the
+    # linker asked for, and keep that target's configuration files out. The
+    # flag is looked for by compiling, as linking is not checked yet.
     ifneq ($(_TCH_LINKS_VIA_DRIVER)$(_TCH_RUNS_FUSE_LD),01)
         override _TCH_LINK_TARGET_FLAGS := \
             -target $(firstword $(subst -, ,$(shell $($(_TCH_LINK)) -dumpmachine 2>/dev/null)))-linux-gnu \
@@ -69,9 +68,9 @@ ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
             $(LDFLAGS) \
             $(_TCH_LINK_TARGET_FLAGS)
 
-        # Check that this worked, as the linker flags would otherwise
-        # reach a compiler driver that knows nothing of them, or another
-        # linker. If no linker runs at all, the check below says why.
+        # Check that this worked, as the linker flags would otherwise reach a
+        # compiler driver that knows nothing of them, or another linker. If no
+        # linker runs at all, the check below says why.
         ifeq ($(_TCH_LINKS_VIA_DRIVER),1)
             $(error The compiler $(_TCH_COMMAND_$(_TCH_LINK)) still hands the link over to another compiler driver)
         endif
@@ -84,8 +83,8 @@ ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
 endif
 
 # Check that the linker is a supported one, going by its banner, and not too
-# old for the build, whose flags it may be too old to take. One that prints
-# no banner even without them is checked below.
+# old for the build, whose flags it may be too old to take. One that prints no
+# banner even without them is checked below.
 override _TCH_LD_BANNER := $(or $(_TCH_LD_VERSION),$(call _TCH_LD_VERSION_OF,$($(_TCH_LINK)) $(_TCH_LINK_TARGET_FLAGS) $(_TCH_DEFAULT_LD) -nostdlib $(_TCH_GIVEN_FLAGS_$(_TCH_LINK)) $(_TCH_GIVEN_LDFLAGS) $(_TCH_PICKS_LD)))
 override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n 's/.*LLD \([0-9][0-9.]*\).*/\1/p')
 ifeq ($(_TCH_LLD_VERSION)$(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
@@ -96,8 +95,8 @@ ifneq ($(call _TCH_IS_OLDER,$(_TCH_LLD_VERSION),$(TCH_MIN_LLD)),)
 endif
 
 # Check that linking works, once Clang has a linker it can run. If the linker
-# does not work, find out whether it fails even with just the flags that
-# pick it, or whether LTO, the given flags, or the build's own are at fault.
+# does not work, find out whether it fails even with just the flags that pick
+# it, or whether LTO, the given flags, or the build's own are at fault.
 override _TCH_LINK_LTO := $(call _TCH_LTO,$(_TCH_LINK_COMMAND))
 override _TCH_FLAGS_LINK_ERROR := $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS))
 ifneq ($(_TCH_FLAGS_LINK_ERROR),)

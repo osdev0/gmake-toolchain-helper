@@ -1,5 +1,5 @@
-# Part of gmake-toolchain-helper (see README.md). Included by check.mk once
-# for each driver, which _TCH_D names, to check it.
+# Part of gmake-toolchain-helper (see README.md). Included by check.mk once for
+# each driver, which _TCH_D names, to check it.
 
 # Check that the compiler can be found, as the checks below would otherwise
 # blame something else, naming what picked it if not its own variable.
@@ -22,8 +22,8 @@ endif
 
 # Check that the compiler works with its flags, as the checks below would
 # otherwise blame a missing feature. If it does not, find out whether the
-# compiler itself, the given flags, the architecture it targets, or the
-# build's own flags are at fault.
+# compiler itself, the given flags, the architecture it targets, or the build's
+# own flags are at fault.
 override _TCH_D_FLAGS_ERROR := $(call _TCH_COMPILE_ERROR,$(_TCH_D),$(call _TCH_FLAGS,$(_TCH_D)))
 ifeq ($(_TCH_D_FLAGS_ERROR),)
     override _TCH_D_WORKING_FLAGS := $(call _TCH_FLAGS,$(_TCH_D))
@@ -50,8 +50,8 @@ else
         endif
     endif
 endif
-# Check the macro for the architecture with the flags that work, as some
-# select the architecture.
+# Check the macro for the architecture with the flags that work, as some select
+# the architecture.
 ifneq ($(TCH_TARGET_MACRO),)
     ifeq ($(call _TCH_DEFINES,$(_TCH_D),$(TCH_TARGET_MACRO),$(_TCH_D_WORKING_FLAGS)),)
         # Named with the given flags, as some pick the target, like Clang's
@@ -70,9 +70,9 @@ ifneq ($(_TCH_D_FLAGS_ERROR),)
 endif
 
 # Check that the compiler emits ELF objects. Go by the macro for ELF targets,
-# as GNU as cannot write an object to standard output. A target that Clang
-# is given is taken to be ELF, as before version 17 it did not define the
-# macro for all of them.
+# as GNU as cannot write an object to standard output. A target that Clang is
+# given is taken to be ELF, as before version 17 it did not define the macro
+# for all of them.
 ifeq ($(_TCH_TARGET_$(_TCH_D)),)
     ifeq ($(call _TCH_DEFINES,$(_TCH_D),__ELF__,$(call _TCH_FLAGS,$(_TCH_D))),)
         $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) does not emit ELF objects)

@@ -8,9 +8,9 @@ override _TCH_COMMAND_$(_TCH_D) := $($(_TCH_D))
 # driver.mk.
 override TCH_$(_TCH_D)_IS_CLANG := $(shell ! $($(_TCH_D)) --version 2>/dev/null | grep -q '^Target: '; echo $$?)
 
-# The target that Clang is given, or nothing for other compilers. It is
-# not appended, as a driver given on the command line would then keep a
-# reference to it, which the next driver changes.
+# The target that Clang is given, or nothing for other compilers. It is not
+# appended, as a driver given on the command line would then keep a reference
+# to it, which the next driver changes.
 override _TCH_TARGET_$(_TCH_D) := $(if $(filter 1,$(TCH_$(_TCH_D)_IS_CLANG)),$(TCH_CLANG_TARGET))
 ifneq ($(_TCH_TARGET_$(_TCH_D)),)
     override $(_TCH_D) := \

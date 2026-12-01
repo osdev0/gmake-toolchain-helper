@@ -1,14 +1,14 @@
-# Part of gmake-toolchain-helper (see README.md). Included once the
-# variables it records are final, it makes each file that TCH_RECORDS names
-# a record of the variable named after it, remade when the variable
-# changes, for the files built with the variable to depend on.
+# Part of gmake-toolchain-helper (see README.md). Included once the variables
+# it records are final, it makes each file that TCH_RECORDS names a record of
+# the variable named after it, remade when the variable changes, for the files
+# built with the variable to depend on.
 
 # Keep the default goal, which the rules below would otherwise become where
 # they come first.
 override _TCH_DEFAULT_GOAL := $(.DEFAULT_GOAL)
 
-# Each record gets its variable as set here, as the target specific values
-# of the files depending on it would otherwise reach it.
+# Each record gets its variable as set here, as the target specific values of
+# the files depending on it would otherwise reach it.
 $(foreach f,$(TCH_RECORDS),$(eval $(f): override $(notdir $(f)) := $$($(notdir $(f)))))
 
 # Remake the records that differ, compared here rather than by a recipe run

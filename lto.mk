@@ -1,7 +1,7 @@
-# Part of gmake-toolchain-helper (see README.md). Included by check.mk once
-# for each driver whose flags enable LTO, which _TCH_D names, to check that
-# the linker can take its LTO objects, as it finds out only at the final
-# link, if at all.
+# Part of gmake-toolchain-helper (see README.md). Included by check.mk once for
+# each driver whose flags enable LTO, which _TCH_D names, to check that the
+# linker can take its LTO objects, as it finds out only at the final link, if
+# at all.
 
 override _TCH_D_MAJOR := $(call _TCH_MAJOR,$(_TCH_D))
 
@@ -16,9 +16,9 @@ ifeq ($(TCH_$(_TCH_D)_IS_CLANG),1)
             $(error LLD $(_TCH_LLD_MAJOR) cannot read the LTO objects of the newer Clang $(_TCH_D_MAJOR): use LLD $(_TCH_D_MAJOR) or newer)
         endif
     else
-        # Other linkers read them through the plugin of the Clang that
-        # links, which it hands them only when linking with LTO, and which
-        # is as old as that Clang.
+        # Other linkers read them through the plugin of the Clang that links,
+        # which it hands them only when linking with LTO, and which is as old
+        # as that Clang.
         ifeq ($(_TCH_D_LTO_ONLY),1)
             ifneq ($(TCH_$(_TCH_LINK)_IS_CLANG)$(_TCH_LINK_LTO),11)
                 $(error The LTO objects of $(_TCH_COMMAND_$(_TCH_D)), which is Clang, need LLD, or Clang linking with LTO, to link them, which $(_TCH_COMMAND_$(_TCH_LINK)) does not)
@@ -32,8 +32,8 @@ ifeq ($(TCH_$(_TCH_D)_IS_CLANG),1)
         endif
     endif
 else
-    # Only GCC hands the linker the plugin that reads GCC's LTO objects,
-    # and only GCC of the same version reads them.
+    # Only GCC hands the linker the plugin that reads GCC's LTO objects, and
+    # only GCC of the same version reads them.
     ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
         ifeq ($(_TCH_D_LTO_ONLY),1)
             $(error The LTO objects of $(_TCH_COMMAND_$(_TCH_D)), which is GCC, need GCC to link them, not $(_TCH_COMMAND_$(_TCH_LINK)), which is Clang)

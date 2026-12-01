@@ -1,6 +1,6 @@
-# Part of gmake-toolchain-helper (see README.md). Included by check.mk once
-# for each variable in TCH_TOOLS, which _TCH_T names, to check the command
-# that it holds.
+# Part of gmake-toolchain-helper (see README.md). Included by check.mk once for
+# each variable in TCH_TOOLS, which _TCH_T names, to check the command that it
+# holds.
 
 # Check that the command can be found, naming what picked it if not its own
 # variable.
@@ -9,8 +9,8 @@ ifneq ($(call _TCH_NOT_FOUND,$(_TCH_T)),)
 endif
 
 # Check that it is not too old for the build if it is one of GNU binutils or
-# LLVM, going by its banner, past anything in parentheses, as distributions
-# put numbers of their own there.
+# LLVM, going by its banner, past anything in parentheses, as distributions put
+# numbers of their own there.
 override _TCH_T_BANNER := $(shell LC_ALL=C $($(_TCH_T)) --version 2>/dev/null </dev/null | sed -n -e '1{s/([^()]*)//g;s/^GNU [^ ]*[^0-9]*\([0-9][0-9.]*\).*/GNU \1/p;}' -e 's/.*LLVM version \([0-9][0-9.]*\).*/LLVM \1/p' | head -n 1)
 override _TCH_T_MIN := $(TCH_MIN_$(firstword $(_TCH_T_BANNER))_$(_TCH_T))
 ifneq ($(call _TCH_IS_OLDER,$(word 2,$(_TCH_T_BANNER)),$(_TCH_T_MIN)),)
