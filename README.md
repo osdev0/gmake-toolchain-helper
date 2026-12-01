@@ -157,5 +157,5 @@ goal as it is, and without the other files.
 
 ## Requirements
 
-GNU make 3.81 or later, a POSIX shell and utilities, such as `awk`, `cmp`,
-`grep`, and `sed`, and GCC or Clang, with GNU ld, gold, or LLD.
+GNU make 3.81 or later, a POSIX shell and utilities, such as `awk`, `grep`, and
+`sed`, with `mktemp`, and GCC or Clang, with GNU ld, gold, or LLD.

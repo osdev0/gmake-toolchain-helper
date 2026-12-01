@@ -13,7 +13,7 @@ $(foreach f,$(TCH_RECORDS),$(eval $(f): override $(notdir $(f)) := $$($(notdir $
 
 # Remake the records that differ, compared here rather than by a recipe run
 # every time, so that make can still tell when there is nothing to be done.
-override _TCH_CHANGED_RECORDS := $(foreach f,$(TCH_RECORDS),$(shell printf '%s\n' '$(subst ','\'',$($(notdir $(f))))' | cmp -s - $(f) 2>/dev/null || echo $(f)))
+override _TCH_CHANGED_RECORDS := $(foreach f,$(TCH_RECORDS),$(shell test "x$$(cat $(f) 2>/dev/null)" = 'x$(subst ','\'',$($(notdir $(f))))' || echo $(f)))
 .PHONY: _TCH_FORCE
 _TCH_FORCE:
 $(_TCH_CHANGED_RECORDS): _TCH_FORCE

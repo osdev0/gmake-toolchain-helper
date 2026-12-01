@@ -10,6 +10,13 @@ endif
 
 override _TCH_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 
+# Check for the utilities that the checks run, as some would otherwise pass
+# anything.
+override _TCH_MISSING := $(shell for u in awk grep head mktemp sed tail; do command -v $$u >/dev/null 2>&1 || echo $$u; done)
+ifneq ($(_TCH_MISSING),)
+    $(error The toolchain checks need $(_TCH_MISSING), which cannot be found)
+endif
+
 # Take no settings from the environment.
 $(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_SELECTORS TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
 
