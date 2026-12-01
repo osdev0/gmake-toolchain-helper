@@ -42,7 +42,8 @@ override _TCH_FUSE_LD_NAME := $(patsubst ld.%,%,$(firstword $(filter ld ld.%,$(_
 override _TCH_LD_BANNER_NAME := $(patsubst bfd,ld,$(_TCH_FUSE_LD_NAME))
 override _TCH_LD_VERSION_OF = $(shell $(call _TCH_LINK_NOTHING,$(1)) 2>/dev/null | head -n 1)
 override _TCH_LD_VERSION = $(call _TCH_LD_VERSION_OF,$(_TCH_LINK_COMMAND))
-override _TCH_RUNS_FUSE_LD = $(if $(_TCH_LD_BANNER_NAME),$(shell ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(_TCH_LD_BANNER_NAME)([^[:alnum:]]|$$)'; echo $$?),1)
+override _TCH_RUNS_FUSE_LD = $(if $(_TCH_LD_BANNER_NAME),$(shell $(_TCH_SH) ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(_TCH_LD_BANNER_NAME)([^[:alnum:]]|$$)'; echo $$?),1)
+unexport _TCH_LD_VERSION_OF _TCH_LD_VERSION _TCH_RUNS_FUSE_LD
 
 # The flags that make Clang link for another target, if it needs them.
 override _TCH_LINK_TARGET_FLAGS :=
@@ -53,7 +54,8 @@ ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
     # linker Clang runs itself would be given translated, as the driver it
     # picks need not be named "gcc" at all. The check is made again below, so
     # it runs on each use.
-    override _TCH_LINKS_VIA_DRIVER = $(shell ! $(_TCH_LINK_COMMAND) -Wl,--version $(_TCH_PRINT_COMMANDS) 2>&1 | grep '^ "' | tail -n 1 | grep -q -- '-Wl,'; echo $$?)
+    override _TCH_LINKS_VIA_DRIVER = $(shell $(_TCH_SH) ! $(_TCH_LINK_COMMAND) -Wl,--version $(_TCH_PRINT_COMMANDS) 2>&1 | grep '^ "' | tail -n 1 | grep -q -- '-Wl,'; echo $$?)
+    unexport _TCH_LINKS_VIA_DRIVER
 
     # If it does, or runs another linker, as Clang 10 and older do for RISC-V,
     # link as for Linux on the same architecture, where Clang itself runs the
@@ -86,7 +88,7 @@ endif
 # banner even without them is checked below.
 override _TCH_LD_BANNER := $(or $(_TCH_LD_VERSION),$(call _TCH_LD_VERSION_OF,$($(_TCH_LINK)) $(_TCH_LINK_TARGET_FLAGS) $(_TCH_DEFAULT_LD) -nostdlib $(call _TCH_PROBE_FLAGS,$(_TCH_GIVEN_FLAGS_$(_TCH_LINK)) $(_TCH_GIVEN_LDFLAGS)) $(_TCH_PICKS_LD)))
 override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n 's/.*LLD \([0-9][0-9.]*\).*/\1/p')
-ifeq ($(_TCH_LLD_VERSION)$(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
+ifeq ($(_TCH_LLD_VERSION)$(shell $(_TCH_SH) printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
     $(error The linker is not GNU ld, gold, or LLD, but $(_TCH_LD_BANNER))
 endif
 ifneq ($(call _TCH_IS_OLDER,$(_TCH_LLD_VERSION),$(TCH_MIN_LLD)),)
@@ -148,6 +150,6 @@ override _TCH_LTO_DRIVERS := $(foreach d,$(TCH_DRIVERS),$(if $(filter 1,$(TCH_$(
 ifneq ($(_TCH_LTO_DRIVERS),)
     override _TCH_LLD_MAJOR := $(firstword $(subst ., ,$(_TCH_LLD_VERSION)))
     override _TCH_LINK_MAJOR := $(call _TCH_MAJOR,$(_TCH_LINK))
-    override _TCH_LD_PLUGIN := $(shell ! $(_TCH_LINK_COMMAND) -Wl,--version $(_TCH_PRINT_COMMANDS) 2>&1 | grep '^ ' | tail -n 1 | grep -qE ' "?-plugin"? '; echo $$?)
+    override _TCH_LD_PLUGIN := $(shell $(_TCH_SH) ! $(_TCH_LINK_COMMAND) -Wl,--version $(_TCH_PRINT_COMMANDS) 2>&1 | grep '^ ' | tail -n 1 | grep -qE ' "?-plugin"? '; echo $$?)
     $(foreach _TCH_D,$(_TCH_LTO_DRIVERS),$(eval include $(_TCH_DIR)lto.mk))
 endif

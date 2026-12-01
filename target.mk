@@ -6,7 +6,7 @@ override _TCH_COMMAND_$(_TCH_D) := $($(_TCH_D))
 
 # Check if the compiler is Clang. One that cannot be found is reported by
 # driver.mk.
-override TCH_$(_TCH_D)_IS_CLANG := $(shell ! $($(_TCH_D)) --version 2>/dev/null | grep -q '^Target: '; echo $$?)
+override TCH_$(_TCH_D)_IS_CLANG := $(shell $(_TCH_SH) ! $($(_TCH_D)) --version 2>/dev/null | grep -q '^Target: '; echo $$?)
 
 # The target that Clang is given, or nothing for other compilers. It is not
 # appended, as a driver given on the command line would then keep a reference

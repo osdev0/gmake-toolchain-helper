@@ -7,7 +7,7 @@ override _TCH_D_MAJOR := $(call _TCH_MAJOR,$(_TCH_D))
 
 # Check if its objects hold only what LTO reads, rather than regular code as
 # well, as with -ffat-lto-objects, which any linker can link.
-override _TCH_D_LTO_ONLY := $(shell ! $(call TCH_COMPILE,$(_TCH_D),-S -o -) | grep -qE '__gnu_lto_slim|^; ModuleID'; echo $$?)
+override _TCH_D_LTO_ONLY := $(shell $(_TCH_SH) ! $(call TCH_COMPILE,$(_TCH_D),-S -o -) | grep -qE '__gnu_lto_slim|^; ModuleID'; echo $$?)
 
 ifeq ($(TCH_$(_TCH_D)_IS_CLANG),1)
     ifneq ($(_TCH_LLD_MAJOR),)
