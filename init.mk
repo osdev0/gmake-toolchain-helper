@@ -41,7 +41,7 @@ override _TCH_LINK := $(if $(filter CXX,$(TCH_DRIVERS)),CXX,CC)
 # The flags of a driver, used as $(call _TCH_FLAGS,driver), and the command
 # that links, with the flags it links with.
 override _TCH_FLAGS = $($(_TCH_FLAGS_VAR_$(1)))
-override _TCH_LINK_COMMAND = $($(_TCH_LINK)) $(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS)
+override _TCH_LINK_COMMAND = $($(_TCH_LINK)) $(call _TCH_PROBE_FLAGS,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS))
 
 # The flags as given, to tell their faults from those of the build's own.
 $(foreach d,$(TCH_DRIVERS),$(eval override _TCH_GIVEN_FLAGS_$(d) := $$($(_TCH_FLAGS_VAR_$(d)))))
@@ -57,6 +57,36 @@ override _TCH_COMMA := ,
 override _TCH_HASH := \#
 override _TCH_EMPTY :=
 override _TCH_SPACE := $(_TCH_EMPTY) $(_TCH_EMPTY)
+
+# Flags with what stands between each of those named and its value replaced,
+# used as $(call _TCH_JOIN,names,between,replacement,flags), where the flags
+# start with a space.
+override _TCH_JOIN = $(if $(1),$(call _TCH_JOIN,$(wordlist 2,$(words $(1)),$(1)),$(2),$(3),$(subst $(_TCH_SPACE)$(firstword $(1))$(2),$(_TCH_SPACE)$(firstword $(1))$(3),$(4))),$(4))
+
+# Flags without those that have a driver write files besides its output, or
+# print more, and without libraries and objects, which may not be built yet,
+# used as $(call _TCH_PROBE_FLAGS,flags). What other flags pass on stays.
+override _TCH_NOT_PROBED := \
+    -M% \
+    -save-temps% \
+    --save-temps% \
+    -save-stats% \
+    --save-stats% \
+    -gsplit-dwarf% \
+    -fstack-usage \
+    -fcallgraph-info% \
+    -ftest-coverage \
+    --coverage \
+    -fdump-% \
+    -fopt-info% \
+    -fsave-optimization-record% \
+    -foptimization-record-% \
+    -ftime-trace% \
+    -v \
+    --verbose
+override _TCH_PASS_ON := -Xclang -Xlinker -Xassembler -Xpreprocessor
+override _TCH_PROBED = $(filter-out $(_TCH_NOT_PROBED) $(filter-out -%,$(filter %.a %.o %.so,$(1))),$(1))
+override _TCH_PROBE_FLAGS = $(strip $(call _TCH_JOIN,$(_TCH_PASS_ON),$(_TCH_COMMA),$(_TCH_SPACE),$(_TCH_SPACE)$(call _TCH_PROBED,$(call _TCH_JOIN,-MF -MT -MQ -MJ,$(_TCH_SPACE),,$(call _TCH_JOIN,$(_TCH_PASS_ON),$(_TCH_SPACE),$(_TCH_COMMA),$(_TCH_SPACE)$(strip $(1)))))))
 
 # The flag that prints the commands the compiler would run, kept in a variable,
 # as older makes take a "#" in a call for a comment.
@@ -74,10 +104,10 @@ override _TCH_LTO = $(shell ! printf '%s\n' $(1) | grep -E '^-f(no-)?lto(=|$$)' 
 # found in its diagnostics, used as $(call _TCH_PLAIN,command).
 override _TCH_PLAIN = $(if $(filter -fdiagnostics-color -fdiagnostics-color=%,$(1)),-fdiagnostics-color=never) $(if $(filter -fmessage-length=%,$(1)),-fmessage-length=0)
 
-# The command running a driver with flags on a source, or on the helper's if it
-# is left out, used as $(call _TCH_RUN,driver,flags,source), without the flags
-# that leave files behind.
-override _TCH_RUN = LC_ALL=C $($(1)) $(filter-out -save-temps% --save-temps%,$(2)) $(call _TCH_PLAIN,$($(1)) $(2)) -x $(_TCH_LANG_$(1)) $(or $(3),'$(_TCH_DIR)source.c')
+# The command running a driver with flags, and others to probe it for, on a
+# source, or on the helper's if it is left out, used as
+# $(call _TCH_RUN,driver,flags,source,others).
+override _TCH_RUN = LC_ALL=C $($(1)) $(call _TCH_PROBE_FLAGS,$(2)) $(4) $(call _TCH_PLAIN,$($(1)) $(2) $(4)) -x $(_TCH_LANG_$(1)) $(or $(3),'$(_TCH_DIR)source.c')
 
 # The command linking nothing with a command that links, used as
 # $(call _TCH_LINK_NOTHING,command).
@@ -110,23 +140,23 @@ override _TCH_FLAG_IS_NAMED = grep -qE '(error|warning|note):.*[^[:alnum:]]($(ca
 # $(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag,spelling), and expanding to
 # the flag if it does, or else to nothing. The spelling, which may be left out,
 # is another name of the flag that compilers use in diagnostics.
-override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)) $(2)) -c -o /dev/null 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(2),$(3)); echo $$?)),$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
+override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),,$(2)) -c -o /dev/null 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(2),$(3)); echo $$?)),$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
 
 # Check if a driver fails to compile only with a flag, used as
 # $(call _TCH_BREAKS_COMPILE,driver,flag), whatever its diagnostics call the
 # flag.
-override _TCH_BREAKS_COMPILE = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(2)),$(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1))),,1))
+override _TCH_BREAKS_COMPILE = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)),$(2)),$(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1))),,1))
 
 # The command compiling a source, or the helper's if it is left out, with a
 # driver and flags added to its others, printing no diagnostics, used as
 # $(call TCH_COMPILE,driver,flags,source) in a shell.
-override TCH_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)) $(2),$(3)) -w 2>/dev/null
+override TCH_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(3),$(2)) -w 2>/dev/null
 
 # Check if a driver compiles with flags added to its others, used as
 # $(call TCH_DRIVER_COMPILES_WITH,driver,flags), and expanding to the flags if
 # it does, or else to nothing, for flags that compilers do not always name when
 # they reject them.
-override TCH_DRIVER_COMPILES_WITH = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(2)),,$(2))
+override TCH_DRIVER_COMPILES_WITH = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)),$(2)),,$(2))
 
 # Check if the driver that links supports a flag when linking, linking nothing,
 # used as $(call TCH_DRIVER_HAS_LINK_FLAG,flag), and expanding to the flag if
@@ -135,7 +165,7 @@ override TCH_DRIVER_HAS_LINK_FLAG = $(if $(filter 1,$(shell $(call _TCH_LINK_NOT
 
 # Check if the driver that links fails to link nothing only with a flag, used
 # as $(call _TCH_BREAKS_LINK,flag), whatever its diagnostics call the flag.
-override _TCH_BREAKS_LINK = $(if $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS) $(1)),$(if $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS)),,1))
+override _TCH_BREAKS_LINK = $(if $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS),$(1)),$(if $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS)),,1))
 
 # Check if the linker supports a flag, used as
 # $(call TCH_LINKER_HAS_FLAG,flag), and expanding to the flag passed on through
@@ -161,12 +191,12 @@ override TCH_REQUIRE = $(or $(1),$(error $(2)))
 # --version.
 override _TCH_WHY_FAILED := s=$$?; printf '%s\n' "$$out" | awk '/^collect2 version /{getline;next} NF==0||/(warning|note):|^[ \t]|^In file included from |: ([Ii]n|At) .*:$$/{next} {print;exit}' | grep . || echo "it exited with status $$s"
 
-# Why a driver cannot compile with flags, used as
-# $(call _TCH_COMPILE_ERROR,driver,flags), or why the driver that links cannot
-# link nothing with flags, used as $(call _TCH_LINK_ERROR,flags), or else
-# nothing.
-override _TCH_COMPILE_ERROR = $(shell out=$$($(call _TCH_RUN,$(1),$(2)) -c -o /dev/null 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
-override _TCH_LINK_ERROR = $(shell out=$$($(call _TCH_LINK_NOTHING,$($(_TCH_LINK)) $(1)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
+# Why a driver cannot compile with flags, and others to probe it for, used as
+# $(call _TCH_COMPILE_ERROR,driver,flags,others), or why the driver that links
+# cannot link nothing with such, used as $(call _TCH_LINK_ERROR,flags,others),
+# or else nothing.
+override _TCH_COMPILE_ERROR = $(shell out=$$($(call _TCH_RUN,$(1),$(2),,$(3)) -c -o /dev/null 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
+override _TCH_LINK_ERROR = $(shell out=$$($(call _TCH_LINK_NOTHING,$($(_TCH_LINK)) $(call _TCH_PROBE_FLAGS,$(1)) $(2)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
 
 # A macro, given as NAME, or as NAME=VALUE for a value too, if a driver defines
 # it with flags, used as $(call _TCH_DEFINES,driver,macro,flags), or else

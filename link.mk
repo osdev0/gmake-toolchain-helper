@@ -10,6 +10,9 @@ override _TCH_TEST_ERROR := $(call _TCH_TEST,)
 ifneq ($(_TCH_TEST_ERROR),)
     override _TCH_T := $(firstword $(_TCH_TEST_ERROR))
     override _TCH_TEST_ERROR := $(wordlist 2,$(words $(_TCH_TEST_ERROR)),$(_TCH_TEST_ERROR))
+    ifeq ($(_TCH_T),MKTEMP)
+        $(error The toolchain checks cannot make a temporary directory: $(_TCH_TEST_ERROR))
+    endif
     ifeq ($(_TCH_T),LINK)
         $(error The linker does not link a test program correctly: $(_TCH_TEST_ERROR))
     endif

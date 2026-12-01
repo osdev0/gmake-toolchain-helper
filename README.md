@@ -125,8 +125,9 @@ These are set for each driver in `TCH_DRIVERS`:
 
 The macros probe the toolchain with the drivers and the flags as they stand
 where they are expanded. Those that take a driver take `CC` or `CXX`. Those
-that expand to a flag expand to nothing if it is not supported, so they can
-stand as conditions.
+that probe the linker go after `check.mk`, which picks Clang's. Those that
+expand to a flag expand to nothing if it is not supported, so they can stand
+as conditions.
 
 - `$(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag)` expands to the flag if the
   driver supports it when compiling. A third argument gives another spelling

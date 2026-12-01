@@ -1,7 +1,6 @@
 # Part of gmake-toolchain-helper (see README.md). Included after init.mk, once
 # the build has added its own flags, it checks that each driver works with
-# them, and the linker with the driver that links, and says why they do not,
-# and gives Clang its target.
+# them, and the linker with the driver that links, and says why they do not.
 
 ifeq ($(origin _TCH_GIVEN_LDFLAGS),undefined)
     $(error init.mk must be included before check.mk)
@@ -85,7 +84,7 @@ endif
 # Check that the linker is a supported one, going by its banner, and not too
 # old for the build, whose flags it may be too old to take. One that prints no
 # banner even without them is checked below.
-override _TCH_LD_BANNER := $(or $(_TCH_LD_VERSION),$(call _TCH_LD_VERSION_OF,$($(_TCH_LINK)) $(_TCH_LINK_TARGET_FLAGS) $(_TCH_DEFAULT_LD) -nostdlib $(_TCH_GIVEN_FLAGS_$(_TCH_LINK)) $(_TCH_GIVEN_LDFLAGS) $(_TCH_PICKS_LD)))
+override _TCH_LD_BANNER := $(or $(_TCH_LD_VERSION),$(call _TCH_LD_VERSION_OF,$($(_TCH_LINK)) $(_TCH_LINK_TARGET_FLAGS) $(_TCH_DEFAULT_LD) -nostdlib $(call _TCH_PROBE_FLAGS,$(_TCH_GIVEN_FLAGS_$(_TCH_LINK)) $(_TCH_GIVEN_LDFLAGS)) $(_TCH_PICKS_LD)))
 override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n 's/.*LLD \([0-9][0-9.]*\).*/\1/p')
 ifeq ($(_TCH_LLD_VERSION)$(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
     $(error The linker is not GNU ld, gold, or LLD, but $(_TCH_LD_BANNER))
