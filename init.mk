@@ -118,23 +118,26 @@ override _TCH_LD_TAKES_VALUE := $(call _TCH_LD_NAMES,$(_TCH_LD_FILES) $(_TCH_LD_
 # $(call _TCH_WORDS,flags): each argument for the linker has a "-Wl," of its
 # own, and those flags are joined to the words that follow them. And words as
 # flags again, used as $(call _TCH_UNWORDS,words).
-override _TCH_WORDS = $(call _TCH_WORDS_LD,$(_TCH_SPACE),$(call _TCH_WORDS_LD,$(_TCH_SPACE)-Wl$(_TCH_COMMA),$(call _TCH_WORDS_VALUE,$(call _TCH_WORDS_SPLIT,$(call _TCH_WORDS_PASS_ON,$(strip $(1)))))))
+override _TCH_WORDS = $(call _TCH_WORDS_LD,$(_TCH_SPACE),$(_TCH_COMMA)$(_TCH_COMMA),$(call _TCH_WORDS_LD,$(_TCH_SPACE)-Wl$(_TCH_COMMA),$(_TCH_COMMA),$(call _TCH_WORDS_VALUE,$(call _TCH_WORDS_SPLIT,$(call _TCH_WORDS_PASS_ON,$(strip $(1)))))))
 override _TCH_WORDS_PASS_ON = $(call _TCH_JOIN,$(sort $(filter $(_TCH_PASS_ON),$(1))),$(_TCH_SPACE),$(_TCH_COMMA),$(_TCH_SPACE)$(1))
 override _TCH_WORDS_SPLIT = $(filter-out -Wl,$(foreach f,$(1),$(if $(filter -Wl$(_TCH_COMMA)%,$(f)),$(subst $(_TCH_COMMA),$(_TCH_SPACE)-Wl$(_TCH_COMMA),$(f)),$(if $(findstring $(_TCH_COMMA),$(patsubst -Xlinker$(_TCH_COMMA)%,%,$(f))),$(f),$(patsubst -Xlinker$(_TCH_COMMA)%,-Wl$(_TCH_COMMA)%,$(f))))))
 override _TCH_WORDS_VALUE = $(strip $(call _TCH_JOIN,$(sort $(filter $(_TCH_TAKES_VALUE),$(1))),$(_TCH_SPACE),,$(_TCH_SPACE)$(1)))
-override _TCH_WORDS_LD = $(strip $(call _TCH_JOIN,$(sort $(filter $(_TCH_LD_TAKES_VALUE),$(2))),$(1),$(_TCH_COMMA),$(_TCH_SPACE)$(2)))
-override _TCH_UNWORDS = $(strip $(call _TCH_JOIN,$(_TCH_PASS_ON),$(_TCH_COMMA),$(_TCH_SPACE),$(_TCH_SPACE)$(1)))
+override _TCH_WORDS_LD = $(strip $(call _TCH_JOIN,$(sort $(filter $(_TCH_LD_TAKES_VALUE),$(3))),$(1),$(2),$(_TCH_SPACE)$(3)))
+override _TCH_UNWORDS = $(strip $(call _TCH_JOIN,$(_TCH_PASS_ON),$(_TCH_COMMA),$(_TCH_SPACE),$(_TCH_SPACE)$(foreach f,$(1),$(if $(filter -Wl$(_TCH_COMMA)-%,$(f)),$(subst $(_TCH_COMMA)$(_TCH_COMMA),$(_TCH_SPACE),$(f)),$(f)))))
 
 # Words without those that match patterns, and without libraries and objects,
-# which may not be built yet, used as $(call _TCH_WITHOUT,patterns,words).
-# Those that hold a quote stay, as others may be quoted along with them.
+# which may not be built yet, used as $(call _TCH_WITHOUT,patterns,words,kept),
+# but with those that match others. Those that hold a quote stay, as others may
+# be quoted along with them.
 override _TCH_INPUTS = $(filter-out -%,$(filter %.a %.o %.so,$(1))) $(filter-out -Wl$(_TCH_COMMA)-%,$(filter -Wl$(_TCH_COMMA)%.a -Wl$(_TCH_COMMA)%.o -Wl$(_TCH_COMMA)%.so,$(1)))
-override _TCH_WITHOUT = $(filter-out $(foreach w,$(filter $(1),$(2)) $(call _TCH_INPUTS,$(2)),$(if $(findstring ",$(w))$(findstring ',$(w)),,$(w))),$(2))
+override _TCH_WITHOUT = $(filter-out $(foreach w,$(filter-out $(3),$(filter $(1),$(2))) $(call _TCH_INPUTS,$(2)),$(if $(findstring ",$(w))$(findstring ',$(w)),,$(w))),$(2))
 
 # Flags without those, and without those that name files, which may not be made
 # yet, or be found through flags that only the build's commands have, that have
 # a driver write files besides its output, or that have it print more or
-# otherwise, used as $(call _TCH_PROBE_FLAGS,flags).
+# otherwise, used as $(call _TCH_PROBE_FLAGS,flags). Where the next word names
+# a file that the linker writes, some drivers take it for an input, which has
+# to exist, so keep it.
 override _TCH_NOT_PROBED := \
     -M% \
     -include% \
@@ -162,7 +165,8 @@ override _TCH_NOT_PROBED := \
     -T% \
     -l% \
     $(addsuffix %,$(call _TCH_LD_NAMES,$(_TCH_LD_FILES)))
-override _TCH_PROBE_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_NOT_PROBED),$(call _TCH_WORDS,$(1))))
+override _TCH_LD_WRITES := $(addsuffix $(_TCH_COMMA)$(_TCH_COMMA)%,$(call _TCH_LD_NAMES,Map dependency-file))
+override _TCH_PROBE_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_NOT_PROBED),$(call _TCH_WORDS,$(1)),$(_TCH_LD_WRITES)))
 
 # The flag that prints the commands the compiler would run, kept in a variable,
 # as older makes take a "#" in a call for a comment.
