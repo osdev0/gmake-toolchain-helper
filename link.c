@@ -27,6 +27,9 @@ int tch_function_2(int value) __asm__ ("tch_aligned_2");
 int tch_function_3(int value) __asm__ ("tch_aligned_3");
 #endif
 
+int tch_lto_c(int value);
+int tch_lto_cxx(int value);
+
 /* Nothing refers to this, so only KEEP keeps it. */
 extern const int tch_kept;
 __attribute__((__used__, __section__(".tch_keep"))) const int tch_kept = 1;
@@ -68,6 +71,12 @@ __attribute__((__noinline__, __aligned__(64))) int tch_function_3(int value) {
 int tch_entry(void) {
 #ifdef TCH_LLD
     tch_data += tch_aligned_1 + tch_aligned_2 + tch_aligned_3;
+#endif
+#ifdef TCH_LTO_CC
+    tch_data += tch_lto_c(1);
+#endif
+#ifdef TCH_LTO_CXX
+    tch_data += tch_lto_cxx(2);
 #endif
     return tch_function_1(tch_data) + tch_pad_1(2) + tch_function_2(3) + tch_pad_2(4)
          + tch_function_3(5) + tch_pad_3(*tch_pointer);

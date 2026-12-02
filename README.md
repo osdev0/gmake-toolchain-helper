@@ -19,7 +19,8 @@ The build includes these files in turn:
    work with.
 3. `link.mk`, once the flags are final. It links a test program with them, and
    stops the build if the linker does so wrongly, as some do without failing,
-   or if one of the build's other commands does not take what it links.
+   if one of the build's other commands does not take what it links, or if
+   the program links only without LTO, where a driver uses it.
 4. `records.mk`, once the variables it records are final. It makes the records
    that the build's files depend on (see Records).
 

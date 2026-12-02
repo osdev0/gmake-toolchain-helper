@@ -1,5 +1,5 @@
 # Part of gmake-toolchain-helper (see README.md). Included by init.mk, it
-# defines the macros that link the test program, in link.c.
+# defines the macros that link the test program, in link.c and lto.c.
 
 # Flags that the test program is not built with besides: those that need a
 # runtime, a plugin, or the whole program, that move functions, that name what
@@ -55,14 +55,18 @@ override _TCH_TEST_STRIP := -o "$$t/out" "$$t/in"
 override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_TOOLS))
 
 # Link the test program with flags added to the others, then run those of the
-# build's other commands that are named on it, used as
-# $(call _TCH_TEST,flags,variables), and expanding to TEST if the test cannot
-# run, COMPILE or LINK if the program cannot be compiled or linked, WRONG if it
-# is linked wrongly, or the variable of a command that fails when it runs, and
-# why, or else to nothing. The assertions in its linker script fail the link
-# where it goes wrong, but for relocations that the linker does not know, which
-# some only mention, so take any mention for one, as well as a link that writes
-# nothing. It is compiled without LTO, but linked with the flags for it.
+# build's other commands that are named on it, then link it again with the part
+# in lto.c compiled by the drivers named, with LTO, and if that fails, without,
+# used as $(call _TCH_TEST,flags,variables,drivers), and expanding to TEST if
+# the test cannot run, COMPILE or LINK if the program cannot be compiled or
+# linked, WRONG if it is linked wrongly, the variable of a command that fails
+# when it runs, or LTO if it links only without LTO, and why, or else to
+# nothing. The assertions in its linker script fail the link where it goes
+# wrong, but for relocations that the linker does not know, which some only
+# mention, so take any mention for one, as well as a link that writes nothing.
+# It is compiled without LTO, but linked with the flags for it. The part in
+# lto.c is called by the rest, which no undefined symbol may be left in, so
+# that the link fails where the linker leaves out what LTO compiles.
 override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     t=$$(mktemp -d 2>&1) || { printf 'TEST %s\n' "$$t"; exit; }; \
     $(_TCH_CLEAN_UP) \
@@ -75,6 +79,13 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     test -z "$$out" || { printf 'WRONG %s\n' "$$out"; exit; }; \
     test -s "$$t/in" || { echo 'WRONG it writes nothing'; exit; }; \
     $(foreach v,$(value 2),out=$$(LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
+    $(if $(value 3), \
+        $(foreach d,$(value 3),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),lto.c) -DTCH_LTO_$(d) -o "$$t/lto_$(d).o") $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),lto.c) -DTCH_LTO_$(d) -fno-lto -o "$$t/plain_$(d).o")) \
+        $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(_TCH_LINK),link.c) -fno-lto $(addprefix -DTCH_LTO_,$(value 3)) -o "$$t/link.o") \
+        out=$$($(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" "$$t"/lto_*.o -o "$$t/out" 2>&1 >/dev/null) || { \
+            why=$$($(_TCH_WHY_FAILED)); \
+            $(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" "$$t"/plain_*.o -o "$$t/out" >/dev/null 2>&1 && printf 'LTO %s\n' "$$why" || printf 'LINK %s\n' "$$why"; \
+            exit; };) \
     echo PASS),TEST the shell cannot run the commands))
 
 # Check if the driver that links links the test program correctly with flags
