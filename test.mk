@@ -32,7 +32,7 @@ override _TCH_TEST_NOT_WITH := \
     -Wl$(_TCH_COMMA)-e$(_TCH_COMMA)%
 
 # Flags without those, used as $(call _TCH_TEST_FLAGS,flags).
-override _TCH_TEST_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_TEST_NOT_WITH),$(call _TCH_WORDS,$(1))))
+override _TCH_TEST_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_TEST_NOT_WITH),$(call _TCH_WORDS,$(1)),))
 
 # The command compiling a source of the test program with a driver, used as
 # $(call _TCH_TEST_COMPILE,driver,source), and the command linking it with

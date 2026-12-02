@@ -22,7 +22,7 @@ override _TCH_T_BANNER := $(shell { LC_ALL=C $($(_TCH_T)) --version || LC_ALL=C 
     -e 's/.*LLVM version \([0-9][0-9.]*\).*/LLVM \1/p' \
     -e 's/.*LLD \([0-9][0-9.]*\).*/LLVM \1/p' \
     -e 's/^OVERVIEW: [a-z]* tool$$/LLVM 7/p' | head -n 1)
-override _TCH_T_MIN := $(TCH_MIN_$(firstword $(_TCH_T_BANNER))_$(_TCH_T))
+override _TCH_T_MIN := $(value TCH_MIN_$(firstword $(_TCH_T_BANNER))_$(_TCH_T))
 ifneq ($(call _TCH_IS_OLDER,$(word 2,$(_TCH_T_BANNER)),$(_TCH_T_MIN)),)
     override _TCH_T_NAME := $(patsubst GNU,GNU binutils,$(firstword $(_TCH_T_BANNER)))
     $(error The $(_TCH_T) command $($(_TCH_T)) is of $(_TCH_T_NAME) $(word 2,$(_TCH_T_BANNER)): this build needs $(_TCH_T_NAME) $(_TCH_T_MIN) or later)

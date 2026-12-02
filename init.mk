@@ -24,6 +24,8 @@ override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipef
 # Take no settings from the environment.
 $(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_SELECTORS TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
 
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_SELECTORS TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
+
 ifneq ($(filter undefined environment,$(origin TCH_DRIVERS)),)
     override TCH_DRIVERS := CC
 endif
@@ -210,7 +212,7 @@ override _TCH_PLAIN = $(if $(filter -fdiagnostics-color -fdiagnostics-color=%,$(
 # The command running a driver with flags, and others to probe it for, on a
 # source, or on the helper's if it is left out, used as
 # $(call _TCH_RUN,driver,flags,source,others).
-override _TCH_RUN = LC_ALL=C $($(1)) $(call _TCH_PROBE_FLAGS,$(2)) $(4) $(call _TCH_PLAIN,$($(1)) $(2) $(4)) -x $(_TCH_LANG_$(1)) $(or $(3),'$(_TCH_DIR)source.c')
+override _TCH_RUN = LC_ALL=C $($(1)) $(call _TCH_PROBE_FLAGS,$(2)) $(value 4) $(call _TCH_PLAIN,$($(1)) $(2) $(value 4)) -x $(_TCH_LANG_$(1)) $(or $(value 3),'$(_TCH_DIR)source.c')
 
 # The command linking nothing with a command that links, used as
 # $(call _TCH_LINK_NOTHING,command).
@@ -237,7 +239,7 @@ override _TCH_FLAG_NAME = -$(subst -,-?,$(patsubst -%,%,$(firstword $(subst =, ,
 # Look for a diagnostic naming the flag, or another spelling of it, in the
 # untranslated C locale. The name has to stand on its own, as "-pie" would
 # otherwise be found inside a complaint about "-no-pie".
-override _TCH_FLAG_IS_NAMED = grep -qE '(error|warning|note):.*[^[:alnum:]]($(call _TCH_FLAG_NAME,$(1))$(if $(2),|$(call _TCH_FLAG_NAME,$(2))))([^-[:alnum:]]|$$)'
+override _TCH_FLAG_IS_NAMED = grep -qE '(error|warning|note):.*[^[:alnum:]]($(call _TCH_FLAG_NAME,$(1))$(if $(value 2),|$(call _TCH_FLAG_NAME,$(value 2))))([^-[:alnum:]]|$$)'
 
 # Where a compile that probes for flags writes its output, used as
 # $(call _TCH_OUTPUT,flags), and the shell code that makes room for it first,
@@ -251,7 +253,7 @@ override _TCH_MAKE_ROOM = $(_TCH_SH) $(if $(filter $(_TCH_NOT_PROBED),$(1)),t=$$
 # $(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag,spelling), and expanding to
 # the flag if it does, or else to nothing. The spelling, which may be left out,
 # is another name of the flag that compilers use in diagnostics.
-override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_MAKE_ROOM,$(2)) $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),,$(2)) -c -o $(call _TCH_OUTPUT,$(2)) 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(2),$(3)); echo $$?)),$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
+override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_MAKE_ROOM,$(2)) $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),,$(2)) -c -o $(call _TCH_OUTPUT,$(2)) 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(2),$(value 3)); echo $$?)),$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
 
 # Check if a driver fails to compile only with a flag, used as
 # $(call _TCH_BREAKS_COMPILE,driver,flag), whatever its diagnostics call the
@@ -261,7 +263,7 @@ override _TCH_BREAKS_COMPILE = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_F
 # The command compiling a source, or the helper's if it is left out, with a
 # driver and flags added to its others, printing no diagnostics, used as
 # $(call TCH_COMPILE,driver,flags,source) in a shell.
-override TCH_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(3),$(2)) -w 2>/dev/null
+override TCH_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(value 3),$(2)) -w 2>/dev/null
 
 # Check if a driver compiles with flags added to its others, used as
 # $(call TCH_DRIVER_COMPILES_WITH,driver,flags), and expanding to the flags if
@@ -306,8 +308,8 @@ override _TCH_WHY_FAILED := s=$$?; printf '%s\n' "$$out" | awk '/^collect2 versi
 # $(call _TCH_COMPILE_ERROR,driver,flags,others), or why the driver that links
 # cannot link nothing with such, used as $(call _TCH_LINK_ERROR,flags,others),
 # or else nothing.
-override _TCH_COMPILE_ERROR = $(shell $(call _TCH_MAKE_ROOM,$(3)) out=$$($(call _TCH_RUN,$(1),$(2),,$(3)) -c -o $(call _TCH_OUTPUT,$(3)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
-override _TCH_LINK_ERROR = $(shell $(_TCH_SH) out=$$($(call _TCH_LINK_NOTHING,$($(_TCH_LINK)) $(call _TCH_PROBE_FLAGS,$(1)) $(2)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
+override _TCH_COMPILE_ERROR = $(shell $(call _TCH_MAKE_ROOM,$(value 3)) out=$$($(call _TCH_RUN,$(1),$(2),,$(value 3)) -c -o $(call _TCH_OUTPUT,$(value 3)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
+override _TCH_LINK_ERROR = $(shell $(_TCH_SH) out=$$($(call _TCH_LINK_NOTHING,$($(_TCH_LINK)) $(call _TCH_PROBE_FLAGS,$(1)) $(value 2)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
 
 # A macro, given as NAME, or as NAME=VALUE for a value too, if a driver defines
 # it with flags, used as $(call _TCH_DEFINES,driver,macro,flags), or else
