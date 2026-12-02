@@ -8,6 +8,10 @@ override _TCH_COMMAND_$(_TCH_D) := $($(_TCH_D))
 # driver.mk.
 override TCH_$(_TCH_D)_IS_CLANG := $(shell $(_TCH_SH) ! $($(_TCH_D)) --version 2>/dev/null | grep -q '^Target: '; echo $$?)
 
+# What the compiler says it is, which records of it hold, so that it is
+# recorded as changed when it is replaced.
+override _TCH_ID_$(_TCH_D) := $(shell LC_ALL=C $($(_TCH_D)) --version 2>/dev/null </dev/null | head -n 1)
+
 # The target that Clang is given, or nothing for other compilers. It is not
 # appended, as a driver given on the command line would then keep a reference
 # to it, which the next driver changes.

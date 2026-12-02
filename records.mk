@@ -16,6 +16,10 @@ define _TCH_NEWLINE
 
 endef
 
+# What a record holds, used as $(call _TCH_RECORD_OF,variable): the value, and,
+# for a driver or a command that the checks know, what it says it is.
+override _TCH_RECORD_OF = $($(1))$(if $(value _TCH_ID_$(1)), $(value _TCH_ID_$(1)))
+
 # A value that a record holds, as it reads back, used as
 # $(call _TCH_RECORD,value), and the recipe writing it, used as
 # $(call _TCH_WRITE,value,redirection): in pieces, if it is long, as systems
@@ -23,16 +27,16 @@ endef
 override _TCH_RECORD = $(if $(word 201,$(1)),$(wordlist 1,200,$(1)) $(call _TCH_RECORD,$(wordlist 201,$(words $(1)),$(1))),$(1))
 override _TCH_WRITE = @printf '%s\n' '$(subst ','\'',$(if $(word 201,$(1)),$(wordlist 1,200,$(1)),$(1)))' $(2) $@$(if $(word 201,$(1)),$(_TCH_NEWLINE)$(call _TCH_WRITE,$(wordlist 201,$(words $(1)),$(1)),>>))
 override _TCH_DIFFER = $(subst x$(1),,x$(2))$(subst x$(2),,x$(1))
-unexport _TCH_NEWLINE _TCH_RECORD _TCH_WRITE _TCH_DIFFER
+unexport _TCH_NEWLINE _TCH_RECORD_OF _TCH_RECORD _TCH_WRITE _TCH_DIFFER
 
 # Remake the records that differ, compared here rather than by a recipe run
 # every time, so that make can still tell when there is nothing to be done.
-override _TCH_CHANGED_RECORDS := $(foreach f,$(TCH_RECORDS),$(if $(call _TCH_DIFFER,$(shell cat $(f) 2>/dev/null),$(call _TCH_RECORD,$($(notdir $(f))))),$(f)))
+override _TCH_CHANGED_RECORDS := $(foreach f,$(TCH_RECORDS),$(if $(call _TCH_DIFFER,$(shell cat $(f) 2>/dev/null),$(call _TCH_RECORD,$(call _TCH_RECORD_OF,$(notdir $(f))))),$(f)))
 .PHONY: _TCH_FORCE
 _TCH_FORCE:
 $(_TCH_CHANGED_RECORDS): _TCH_FORCE
 $(TCH_RECORDS):
 	@mkdir -p "$(dir $@)"
-	$(call _TCH_WRITE,$($(notdir $@)),>)
+	$(call _TCH_WRITE,$(call _TCH_RECORD_OF,$(notdir $@)),>)
 
 .DEFAULT_GOAL := $(_TCH_DEFAULT_GOAL)

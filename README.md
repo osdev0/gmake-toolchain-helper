@@ -157,6 +157,9 @@ as conditions.
 `records.mk` makes each file in `TCH_RECORDS` a record of the variable that it
 is named after (e.g. `obj/CFLAGS` of `CFLAGS`), and remakes it whenever that
 variable changes, so that the files that depend on the record are built again.
+A record of a driver, or of a command in `TCH_TOOLS`, also holds the first line
+of what it prints for its version, so that one replaced in place counts as
+changed.
 It can be included ahead of the build's first rule, as it leaves the default
 goal as it is, and without the other files.
 
