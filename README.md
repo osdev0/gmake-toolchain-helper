@@ -18,7 +18,8 @@ The build includes these files in turn:
    and stops the build with an error where it is one that the build does not
    work with.
 3. `link.mk`, once the flags are final. It links a test program with them, and
-   stops the build if the linker does so wrongly, as some do without failing.
+   stops the build if the linker does so wrongly, as some do without failing,
+   or if one of the build's other commands does not take what it links.
 4. `records.mk`, once the variables it records are final. It makes the records
    that the build's files depend on (see Records).
 
@@ -97,7 +98,7 @@ Before including `check.mk`:
 - `TCH_CROSS_HINT`: what to tell the user when a driver targets another
   architecture, such as how to pick a cross compiler.
 - `TCH_TOOLS`: the variables that hold the other commands that the build runs
-  on what it links (e.g. `OBJCOPY` or `READELF`).
+  on what it links (e.g. `OBJCOPY` or `READELF`), which are checked to take it.
 - `TCH_MIN_GCC`, `TCH_MIN_CLANG`, and `TCH_MIN_LLD`: the oldest versions that
   the build works with (e.g. `4.8`).
 - `TCH_MIN_GNU_` and `TCH_MIN_LLVM_`, followed by the name of a variable in

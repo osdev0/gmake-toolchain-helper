@@ -58,11 +58,11 @@ override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_
 # build's other commands that are named on it, used as
 # $(call _TCH_TEST,flags,variables), and expanding to TEST if the test cannot
 # run, COMPILE or LINK if the program cannot be compiled or linked, WRONG if it
-# is linked wrongly, or the variable of a command that fails, and why, or else
-# to nothing. The assertions in its linker script fail the link where it goes
-# wrong, but for relocations that the linker does not know, which some only
-# mention, so take any mention for one, as well as a link that writes nothing.
-# It is compiled without LTO, but linked with the flags for it.
+# is linked wrongly, or the variable of a command that fails when it runs, and
+# why, or else to nothing. The assertions in its linker script fail the link
+# where it goes wrong, but for relocations that the linker does not know, which
+# some only mention, so take any mention for one, as well as a link that writes
+# nothing. It is compiled without LTO, but linked with the flags for it.
 override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     t=$$(mktemp -d 2>&1) || { printf 'TEST %s\n' "$$t"; exit; }; \
     $(_TCH_CLEAN_UP) \
@@ -74,7 +74,7 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     out=$$(printf '%s\n' "$$out" | grep -E '(^|[[:space:]])relocation' | head -n 1); \
     test -z "$$out" || { printf 'WRONG %s\n' "$$out"; exit; }; \
     test -s "$$t/in" || { echo 'WRONG it writes nothing'; exit; }; \
-    $(foreach v,$(value 2),$(call _TCH_TEST_RUN,$(v),LC_ALL=C $($(v)) $(_TCH_TEST_$(v)))) \
+    $(foreach v,$(value 2),out=$$(LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
     echo PASS),TEST the shell cannot run the commands))
 
 # Check if the driver that links links the test program correctly with flags
