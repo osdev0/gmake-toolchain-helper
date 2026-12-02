@@ -243,8 +243,14 @@ override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_MAKE_
 
 # Check if a driver fails to compile only with a flag, used as
 # $(call _TCH_BREAKS_COMPILE,driver,flag), whatever its diagnostics call the
-# flag.
-override _TCH_BREAKS_COMPILE = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)),$(2)),$(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1))),,1))
+# flag. It is compiled as the build does, then without LTO, where the build
+# uses it, as what the build compiles without LTO takes the flag too, and what
+# compiling with LTO leaves out is only seen then, then assembled, as the build
+# may assemble with the same flags. Each is checked with
+# $(call _TCH_BREAKS_WITH,driver,flag,flags,source), with flags added to the
+# others, and a source in place of the helper's, either of which may be empty.
+override _TCH_BREAKS_COMPILE = $(or $(call _TCH_BREAKS_WITH,$(1),$(2),,),$(if $(filter 1,$(call _TCH_LTO,$($(1)) $(call _TCH_FLAGS,$(1)))),$(call _TCH_BREAKS_WITH,$(1),$(2),-fno-lto,)),$(call _TCH_BREAKS_WITH,$(1),$(2),,-x assembler-with-cpp '$(_TCH_DIR)asm.S'))
+override _TCH_BREAKS_WITH = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(value 3),$(2),$(value 4)),$(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(value 3),,$(value 4)),,1))
 
 # The command compiling a source, or the helper's if it is left out, with a
 # driver and flags added to its others, printing no diagnostics, used as
@@ -254,8 +260,9 @@ override TCH_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(value 3),$
 # Check if a driver compiles with flags added to its others, used as
 # $(call TCH_DRIVER_COMPILES_WITH,driver,flags), and expanding to the flags if
 # it does, or else to nothing, for flags that compilers do not always name when
-# they reject them.
-override TCH_DRIVER_COMPILES_WITH = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)),$(2)),,$(2))
+# they reject them. Like a flag, they also have to work without LTO and when
+# assembling.
+override TCH_DRIVER_COMPILES_WITH = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)),$(2)),,$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
 
 # Check if the driver that links supports a flag when linking, linking nothing,
 # used as $(call TCH_DRIVER_HAS_LINK_FLAG,flag), and expanding to the flag if
@@ -286,11 +293,12 @@ override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_
 # --version.
 override _TCH_WHY_FAILED := s=$$?; printf '%s\n' "$$out" | awk '/^collect2 version /{getline;next} NF==0||/(warning|note):|^[ \t]|^In file included from |: ([Ii]n|At) .*:$$/{next} {print;exit}' | grep . || echo "it exited with status $$s"
 
-# Why a driver cannot compile with flags, and others to probe it for, used as
-# $(call _TCH_COMPILE_ERROR,driver,flags,others), or why the driver that links
-# cannot link nothing with such, used as $(call _TCH_LINK_ERROR,flags,others),
-# or else nothing.
-override _TCH_COMPILE_ERROR = $(shell $(call _TCH_MAKE_ROOM,$(value 3)) out=$$($(call _TCH_RUN,$(1),$(2),,$(value 3)) -c -o $(call _TCH_OUTPUT,$(value 3)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
+# Why a driver cannot compile with flags, and others to probe it for, a source,
+# or the helper's if it is left out, used as
+# $(call _TCH_COMPILE_ERROR,driver,flags,others,source), or why the driver that
+# links cannot link nothing with such, used as
+# $(call _TCH_LINK_ERROR,flags,others), or else nothing.
+override _TCH_COMPILE_ERROR = $(shell $(call _TCH_MAKE_ROOM,$(value 3)) out=$$($(call _TCH_RUN,$(1),$(2),$(value 4),$(value 3)) -c -o $(call _TCH_OUTPUT,$(value 3)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
 override _TCH_LINK_ERROR = $(shell $(_TCH_SH) out=$$($(call _TCH_LINK_NOTHING,$($(_TCH_LINK)) $(call _TCH_PROBE_FLAGS,$(1)) $(value 2)) 2>&1 >/dev/null) || { $(_TCH_WHY_FAILED); })
 
 # A macro, given as NAME, or as NAME=VALUE for a value too, if a driver defines

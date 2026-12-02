@@ -139,12 +139,14 @@ expand to a flag expand to nothing if it is not supported, so they can stand
 as conditions.
 
 - `$(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag)` expands to the flag if the
-  driver supports it when compiling. A third argument gives another spelling
-  of the flag that compilers use in their diagnostics (e.g. `-mcode-model` for
-  `-mcmodel=medlow`).
+  driver supports it when compiling, and it does not keep the driver from
+  compiling without LTO, where its flags enable LTO, or from assembling. A
+  third argument gives another spelling of the flag that compilers use in
+  their diagnostics (e.g. `-mcode-model` for `-mcmodel=medlow`).
 - `$(call TCH_DRIVER_COMPILES_WITH,driver,flags)` expands to the flags if the
-  driver compiles with them, for flags that compilers do not always name when
-  they reject them (e.g. `-march=rv64imac_zicsr_zifencei`).
+  driver compiles with them, and without LTO and when assembling as above, for
+  flags that compilers do not always name when they reject them (e.g.
+  `-march=rv64imac_zicsr_zifencei`).
 - `$(call TCH_DRIVER_HAS_LINK_FLAG,flag)` expands to the flag if the driver
   that links supports it when linking.
 - `$(call TCH_LINKER_HAS_FLAG,flag)` expands to `-Wl,flag` if the linker
