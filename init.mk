@@ -94,7 +94,15 @@ override _TCH_LD_FILES := \
     dynamic-list \
     just-symbols \
     Map \
-    dependency-file
+    dependency-file \
+    R \
+    library \
+    reproduce \
+    why-extract \
+    print-archive-stats \
+    print-symbol-order \
+    print-symbol-counts \
+    lto-obj-path
 override _TCH_LD_VALUES := \
     Ttext \
     Ttext-segment \
@@ -110,9 +118,20 @@ override _TCH_LD_VALUES := \
     orphan-handling \
     soname \
     h \
-    plugin
+    plugin \
+    rpath \
+    rpath-link \
+    dynamic-linker \
+    I \
+    exclude-libs \
+    audit \
+    depaudit \
+    f \
+    auxiliary \
+    F \
+    filter
 override _TCH_LD_NAMES = $(foreach f,$(1),-Wl$(_TCH_COMMA)-$(f) -Wl$(_TCH_COMMA)--$(f))
-override _TCH_LD_TAKES_VALUE := $(call _TCH_LD_NAMES,$(_TCH_LD_FILES) $(_TCH_LD_VALUES))
+override _TCH_LD_TAKES_VALUE := $(call _TCH_LD_NAMES,$(_TCH_LD_FILES) $(_TCH_LD_VALUES)) -Wl$(_TCH_COMMA)-l
 
 # Flags as words that can be left out one by one, used as
 # $(call _TCH_WORDS,flags): each argument for the linker has a "-Wl," of its
@@ -127,10 +146,11 @@ override _TCH_UNWORDS = $(strip $(call _TCH_JOIN,$(_TCH_PASS_ON),$(_TCH_COMMA),$
 
 # Words without those that match patterns, and without libraries and objects,
 # which may not be built yet, used as $(call _TCH_WITHOUT,patterns,words,kept),
-# but with those that match others. Those that hold a quote stay, as others may
-# be quoted along with them.
+# but with those that match others. Those that leave a quote open, or may,
+# stay, as others are quoted along with them.
 override _TCH_INPUTS = $(filter-out -%,$(filter %.a %.o %.so,$(1))) $(filter-out -Wl$(_TCH_COMMA)-%,$(filter -Wl$(_TCH_COMMA)%.a -Wl$(_TCH_COMMA)%.o -Wl$(_TCH_COMMA)%.so,$(1)))
-override _TCH_WITHOUT = $(filter-out $(foreach w,$(filter-out $(3),$(filter $(1),$(2))) $(call _TCH_INPUTS,$(2)),$(if $(findstring ",$(w))$(findstring ',$(w)),,$(w))),$(2))
+override _TCH_OPENS = $(findstring \,$(1))$(filter %0 %2 %4 %6 %8,$(words $(subst ",x x,x$(1)x)) $(words $(subst ',x x,x$(1)x)))
+override _TCH_WITHOUT = $(filter-out $(foreach w,$(filter-out $(3),$(filter $(1),$(2))) $(call _TCH_INPUTS,$(2)),$(if $(call _TCH_OPENS,$(w)),,$(w))),$(2))
 
 # Flags without those, and without those that name files, which may not be made
 # yet, or be found through flags that only the build's commands have, that have
@@ -152,6 +172,7 @@ override _TCH_NOT_PROBED := \
     -fcallgraph-info% \
     -ftest-coverage \
     --coverage \
+    -coverage \
     -fdump-% \
     -fopt-info% \
     -fsave-optimization-record% \
@@ -164,8 +185,10 @@ override _TCH_NOT_PROBED := \
     --verbose \
     -T% \
     -l% \
-    $(addsuffix %,$(call _TCH_LD_NAMES,$(_TCH_LD_FILES)))
-override _TCH_LD_WRITES := $(addsuffix $(_TCH_COMMA)$(_TCH_COMMA)%,$(call _TCH_LD_NAMES,Map dependency-file))
+    -Wl$(_TCH_COMMA)-l% \
+    -Wl$(_TCH_COMMA)-v \
+    $(addsuffix %,$(call _TCH_LD_NAMES,$(_TCH_LD_FILES) verbose time-trace save-temps))
+override _TCH_LD_WRITES := $(addsuffix $(_TCH_COMMA)$(_TCH_COMMA)%,$(call _TCH_LD_NAMES,Map dependency-file reproduce why-extract print-archive-stats print-symbol-order print-symbol-counts lto-obj-path))
 override _TCH_PROBE_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_NOT_PROBED),$(call _TCH_WORDS,$(1)),$(_TCH_LD_WRITES)))
 
 # The flag that prints the commands the compiler would run, kept in a variable,
