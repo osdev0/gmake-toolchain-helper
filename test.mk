@@ -56,21 +56,26 @@ override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_
 
 # Link the test program with flags added to the others, then run those of the
 # build's other commands that are named on it, used as
-# $(call _TCH_TEST,flags,variables), and expanding to MKTEMP, COMPILE, LINK, or
-# the command's variable, and why, if one fails, or else to nothing. The
-# assertions in its linker script fail the link where it goes wrong, but for
-# relocations that the linker does not know, which some only mention, so take
-# any mention for a failure. It is compiled without LTO, but linked with the
-# flags for it.
+# $(call _TCH_TEST,flags,variables), and expanding to TEST if the test cannot
+# run, COMPILE or LINK if the program cannot be compiled or linked, WRONG if it
+# is linked wrongly, or the variable of a command that fails, and why, or else
+# to nothing. The assertions in its linker script fail the link where it goes
+# wrong, but for relocations that the linker does not know, which some only
+# mention, so take any mention for one, as well as a link that writes nothing.
+# It is compiled without LTO, but linked with the flags for it.
 override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
-    t=$$(mktemp -d 2>&1) || { printf 'MKTEMP %s\n' "$$t"; exit; }; \
+    t=$$(mktemp -d 2>&1) || { printf 'TEST %s\n' "$$t"; exit; }; \
     $(_TCH_CLEAN_UP) \
     $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(_TCH_LINK),link.c) -fno-lto -o "$$t/link.o") \
-    $(call _TCH_TEST_RUN,LINK,$(call _TCH_TEST_LINK,$(1)) "$$t/link.o" -o "$$t/in") \
+    out=$$($(call _TCH_TEST_LINK,$(1)) "$$t/link.o" -o "$$t/in" 2>&1 >/dev/null) || { \
+        why=$$($(_TCH_WHY_FAILED)); \
+        printf '%s\n' "$$out" | grep -E 'it (ignores KEEP|misaligns functions or data)' | head -n 1 | sed 's/^/WRONG /' | grep . || printf 'LINK %s\n' "$$why"; \
+        exit; }; \
     out=$$(printf '%s\n' "$$out" | grep -E '(^|[[:space:]])relocation' | head -n 1); \
-    test -z "$$out" || { printf 'LINK %s\n' "$$out"; exit; }; \
+    test -z "$$out" || { printf 'WRONG %s\n' "$$out"; exit; }; \
+    test -s "$$t/in" || { echo 'WRONG it writes nothing'; exit; }; \
     $(foreach v,$(value 2),$(call _TCH_TEST_RUN,$(v),LC_ALL=C $($(v)) $(_TCH_TEST_$(v)))) \
-    echo PASS),LINK the shell cannot run the commands))
+    echo PASS),TEST the shell cannot run the commands))
 
 # Check if the driver that links links the test program correctly with flags
 # added to its others, and the build's other commands take it, used as

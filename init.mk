@@ -22,9 +22,9 @@ endif
 override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipefail; fi;
 
 # Take no settings from the environment.
-$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_SELECTORS TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
 
-$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_SELECTORS TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
 
 ifneq ($(filter undefined environment,$(origin TCH_DRIVERS)),)
     override TCH_DRIVERS := CC
@@ -49,15 +49,10 @@ override _TCH_LINK := $(if $(filter CXX,$(TCH_DRIVERS)),CXX,CC)
 override _TCH_FLAGS = $($(_TCH_FLAGS_VAR_$(1)))
 override _TCH_LINK_COMMAND = $($(_TCH_LINK)) $(call _TCH_PROBE_FLAGS,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS))
 
-# The flags as given, to tell their faults from those of the build's own.
-$(foreach d,$(TCH_DRIVERS),$(eval override _TCH_GIVEN_FLAGS_$(d) := $$($(_TCH_FLAGS_VAR_$(d)))))
-override _TCH_GIVEN_LDFLAGS := $(LDFLAGS)
-
 # Make the flags simply expanded, as those given on the command line are not,
 # so that the macros appended to them run once, and see the flags as they
 # stood.
-$(foreach d,$(TCH_DRIVERS),$(eval override $(_TCH_FLAGS_VAR_$(d)) := $$(_TCH_GIVEN_FLAGS_$(d))))
-override LDFLAGS := $(_TCH_GIVEN_LDFLAGS)
+$(foreach v,$(foreach d,$(TCH_DRIVERS),$(_TCH_FLAGS_VAR_$(d))) LDFLAGS,$(eval override $(v) := $$($(v))))
 
 override _TCH_COMMA := ,
 override _TCH_HASH := \#
@@ -197,10 +192,6 @@ override _TCH_PROBE_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_NOT_P
 # as older makes take a "#" in a call for a comment.
 override _TCH_PRINT_COMMANDS := -\#\#\#
 
-# The flags that the build added to those given, used as
-# $(call _TCH_ADDED,flags,given), as the given ones stand together in them.
-override _TCH_ADDED = $(subst $(_TCH_SPACE)$(strip $(2))$(_TCH_SPACE),$(_TCH_SPACE),$(_TCH_SPACE)$(strip $(1))$(_TCH_SPACE))
-
 # Check if flags enable LTO, used as $(call _TCH_LTO,flags), decided by the
 # last -flto or -fno-lto, and expanding to 1 or 0.
 override _TCH_LTO = $(shell $(_TCH_SH) ! printf '%s\n' $(1) | grep -E '^-f(no-)?lto(=|$$)' | tail -n 1 | grep -q '^-flto'; echo $$?)
@@ -217,11 +208,6 @@ override _TCH_RUN = LC_ALL=C $($(1)) $(call _TCH_PROBE_FLAGS,$(2)) $(value 4) $(
 # The command linking nothing with a command that links, used as
 # $(call _TCH_LINK_NOTHING,command).
 override _TCH_LINK_NOTHING = LC_ALL=C $(1) $(call _TCH_PLAIN,$(1)) -Wl,--version
-
-# Check if the command in a variable cannot be found, used as
-# $(call _TCH_NOT_FOUND,variable), by the status the shell gives for running
-# it, as it may be quoted or follow assignments.
-override _TCH_NOT_FOUND = $(if $(strip $($(1))),$(filter 127,$(shell $(_TCH_SH) $($(1)) --version >/dev/null 2>&1 </dev/null; echo $$?)),127)
 
 # The version of a driver without flags, which it may be too old to take, used
 # as $(call _TCH_VERSION,driver).
@@ -294,10 +280,6 @@ override TCH_LINKER_HAS_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) ! LC_ALL=C $(_
 # error.
 override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,-z,$(1) -o /dev/null 2>&1 >/dev/null | grep -qE '[^-[:alnum:]]$(1)([^-[:alnum:]]|$$)'; echo $$?)),-Wl$(_TCH_COMMA)-z$(_TCH_COMMA)$(1))
 
-# A value, used as $(call TCH_REQUIRE,value,message), stopping with the message
-# instead if it is empty.
-override TCH_REQUIRE = $(or $(1),$(error $(2)))
-
 # Shell code printing why a command whose diagnostics are in "out" failed: the
 # first line that is neither a warning or a note nor says where a diagnostic
 # is, past the banner and linker command line that collect2 prints for
@@ -315,10 +297,6 @@ override _TCH_LINK_ERROR = $(shell $(_TCH_SH) out=$$($(call _TCH_LINK_NOTHING,$(
 # it with flags, used as $(call _TCH_DEFINES,driver,macro,flags), or else
 # nothing.
 override _TCH_DEFINES = $(if $(filter 0,$(shell $(_TCH_SH) $(call _TCH_RUN,$(1),$(3)) -dM -E 2>/dev/null | $(if $(findstring =,$(2)),grep -qxF '$(_TCH_HASH)define $(subst =, ,$(2))',grep -qE '^.define $(2)( |$$)'); echo $$?)),$(2))
-
-# The major version of a driver, Clang's or GCC's, used as
-# $(call _TCH_MAJOR,driver).
-override _TCH_MAJOR = $(shell $(call TCH_COMPILE,$(1),-dM -E) | sed -n 's/^.define $(if $(filter 1,$(TCH_$(1)_IS_CLANG)),__clang_major__,__GNUC__) //p')
 
 include $(_TCH_DIR)test.mk
 

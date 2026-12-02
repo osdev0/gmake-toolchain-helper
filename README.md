@@ -1,10 +1,10 @@
 # gmake-toolchain-helper
 
 GNU make helpers for builds that compile and link a freestanding ELF target
-with GCC or Clang, in C, C++, or both. They check that the toolchain works
-with the build's flags, saying why if it does not, set Clang up for the target,
-probe the toolchain for flags, and rebuild what a change to the toolchain or
-the flags affects.
+with GCC or Clang, in C, C++, or both. They stop the build where the
+toolchain is not one that it works with, or would build it wrongly without
+failing, set Clang up for the target, probe the toolchain for flags, and
+rebuild what a change to the toolchain or the flags affects.
 
 ## Using it
 
@@ -15,7 +15,8 @@ The build includes these files in turn:
    flags to them. It defines the macros, and adds the target to Clang's
    drivers.
 2. `check.mk`, once the build has added its own flags. It checks the toolchain
-   and stops the build with an error on any problem it finds.
+   and stops the build with an error where it is one that the build does not
+   work with.
 3. `link.mk`, once the flags are final. It links a test program with them, and
    stops the build if the linker does so wrongly, as some do without failing.
 4. `records.mk`, once the variables it records are final. It makes the records
@@ -88,16 +89,15 @@ Before including `check.mk`:
 - `TCH_ARCH`: the name of the architecture to build for, which errors give.
 - `TCH_TARGET_MACRO`: the macro that compilers for that architecture define,
   as `NAME` or `NAME=VALUE` (e.g. `__x86_64__` or `__riscv_xlen=64`). Drivers
-  that do not define it are rejected.
+  that are not given a target, as Clang is, are rejected if they do not define
+  it.
 - `TCH_TARGET_FLAGS`: those of the build's own flags that pick the
-  architecture (e.g. `-m32`).
+  architecture (e.g. `-m32`), with which the macro is looked for if the driver
+  does not take all of the flags.
 - `TCH_CROSS_HINT`: what to tell the user when a driver targets another
   architecture, such as how to pick a cross compiler.
-- `TCH_TOOLS`: the variables that hold the other commands the build runs (e.g.
-  `OBJCOPY` or `READELF`), which are checked to be found.
-- `TCH_SELECTORS`: the variables that pick the drivers and the tools where the
-  user does not (e.g. `TOOLCHAIN TOOLCHAIN_PREFIX`), which errors name when one
-  is not found.
+- `TCH_TOOLS`: the variables that hold the other commands that the build runs
+  on what it links (e.g. `OBJCOPY` or `READELF`).
 - `TCH_MIN_GCC`, `TCH_MIN_CLANG`, and `TCH_MIN_LLD`: the oldest versions that
   the build works with (e.g. `4.8`).
 - `TCH_MIN_GNU_` and `TCH_MIN_LLVM_`, followed by the name of a variable in
@@ -149,8 +149,6 @@ as conditions.
 - `$(call TCH_COMPILE,driver,flags)` expands to a shell command that compiles a
   trivial source with the driver, its flags, and those given (e.g. `-S -o -`),
   printing no diagnostics. A third argument gives another source (e.g. `-`).
-- `$(call TCH_REQUIRE,value,message)` expands to the value, or stops the build
-  with the message if it is empty. The message cannot hold a comma.
 
 ## Records
 

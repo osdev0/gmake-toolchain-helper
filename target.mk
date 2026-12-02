@@ -4,8 +4,7 @@
 
 override _TCH_COMMAND_$(_TCH_D) := $($(_TCH_D))
 
-# Check if the compiler is Clang. One that cannot be found is reported by
-# driver.mk.
+# Check if the compiler is Clang.
 override TCH_$(_TCH_D)_IS_CLANG := $(shell $(_TCH_SH) ! $($(_TCH_D)) --version 2>/dev/null | grep -q '^Target: '; echo $$?)
 
 # What the compiler says it is, which records of it hold, so that it is

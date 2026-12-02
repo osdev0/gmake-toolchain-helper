@@ -2,13 +2,13 @@
 # each variable in TCH_TOOLS, which _TCH_T names, to check the command that it
 # holds.
 
-# Check that the command can be found, naming what picked it if not its own
-# variable.
-ifneq ($(call _TCH_NOT_FOUND,$(_TCH_T)),)
-    $(error The $(_TCH_T) command$(if $(strip $($(_TCH_T))), $($(_TCH_T)))$(if $(filter default file,$(origin $(_TCH_T))),$(if $(_TCH_PICKED_BY), (picked by $(_TCH_PICKED_BY)))) was not found$(if $(strip $($(_TCH_T))),,$(_TCH_COMMA) as $(_TCH_T) is empty))
+# Check that the variable is set, as make takes the flag that its commands
+# would then start with for one to ignore their failures.
+ifeq ($(strip $($(_TCH_T))),)
+    $(error $(_TCH_T) is empty)
 endif
 
-# What it says it is, which records of it hold.
+# What the command says it is, which records of it hold.
 override _TCH_ID_$(_TCH_T) := $(shell { LC_ALL=C $($(_TCH_T)) --version || LC_ALL=C $($(_TCH_T)) --help; } 2>/dev/null </dev/null | head -n 1)
 
 # Check that it is not too old for the build if it is one of GNU binutils or
