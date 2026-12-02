@@ -66,10 +66,14 @@ override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_
 # mention, so take any mention for one, as well as a link that writes nothing.
 # It is compiled without LTO, but linked with the flags for it. The part in
 # lto.c is called by the rest, which no undefined symbol may be left in, so
-# that the link fails where the linker leaves out what LTO compiles.
+# that the link fails where the linker leaves out what LTO compiles. The reason
+# given leaves out the temporary directory, and says so where the linker takes
+# an LTO object for a linker script, as gold does with those that no plugin of
+# its reads.
 override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     t=$$(mktemp -d 2>&1) || { printf 'TEST %s\n' "$$t"; exit; }; \
     $(_TCH_CLEAN_UP) \
+    { \
     $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(_TCH_LINK),link.c) -fno-lto -o "$$t/link.o") \
     out=$$($(call _TCH_TEST_LINK,$(1)) "$$t/link.o" -o "$$t/in" 2>&1 >/dev/null) || { \
         why=$$($(_TCH_WHY_FAILED)); \
@@ -86,7 +90,7 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
             why=$$($(_TCH_WHY_FAILED)); \
             $(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" "$$t"/plain_*.o -o "$$t/out" >/dev/null 2>&1 && printf 'LTO %s\n' "$$why" || printf 'LINK %s\n' "$$why"; \
             exit; };) \
-    echo PASS),TEST the shell cannot run the commands))
+    echo PASS; } | sed -e "s|$$t/||g" -e 's/\(lto_[A-Z]*\.o\):[0-9][0-9]*:[0-9][0-9]*: .*/\1: no plugin reads this LTO object$(_TCH_COMMA) so it was read as a linker script/'),TEST the shell cannot run the commands))
 
 # Check if the driver that links links the test program correctly with flags
 # added to its others, and the build's other commands take it, used as
