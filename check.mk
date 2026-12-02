@@ -92,5 +92,6 @@ ifneq ($(_TCH_LD_BANNER),)
 endif
 
 # Check the LTO objects of each driver whose flags enable LTO against the
-# linker and the driver that links.
+# linker and the driver that links, and whether that links with LTO.
+override _TCH_LINK_LTO := $(call _TCH_LTO,$(_TCH_LINK_COMMAND))
 $(foreach _TCH_D,$(TCH_DRIVERS),$(if $(filter 1,$(TCH_$(_TCH_D)_LTO)),$(eval include $(_TCH_DIR)lto.mk)))

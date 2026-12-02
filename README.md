@@ -113,7 +113,9 @@ Before including `records.mk`:
 ## Results
 
 `check.mk` has Clang link with LLD unless the user picks another linker, adding
-what that takes to `LDFLAGS`. The linker has to be GNU ld, gold, or LLD.
+what that takes to `LDFLAGS`. The linker has to be GNU ld, gold, or LLD. Where
+Clang leaves the code model that its flags give out of its LTO objects, as
+before version 8, `check.mk` adds what gives it to LTO to `LDFLAGS` as well.
 
 These are set for each driver in `TCH_DRIVERS`:
 
