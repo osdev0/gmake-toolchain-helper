@@ -117,6 +117,11 @@ Before including `records.mk`:
 what that takes to `LDFLAGS`. The linker has to be GNU ld, gold, or LLD. Where
 Clang leaves the code model that its flags give out of its LTO objects, as
 before version 8, `check.mk` adds what gives it to LTO to `LDFLAGS` as well.
+Where the linker misaligns or does not link code that is left to linker
+relaxation to align, `link.mk` adds to the flags of every driver what keeps it
+from relaxing, `-Wa,-mno-relax` if it assembles with that, or else
+`-mno-relax`, or both where only both do, if the test program, of which each
+driver compiles a part and assembles another, then links correctly.
 
 These are set for each driver in `TCH_DRIVERS`:
 

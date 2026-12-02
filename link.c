@@ -27,8 +27,20 @@ int tch_function_2(int value) __asm__ ("tch_aligned_2");
 int tch_function_3(int value) __asm__ ("tch_aligned_3");
 #endif
 
-int tch_lto_c(int value);
-int tch_lto_cxx(int value);
+/* In part.c and asm.S, which each driver that TCH_PART_CC and TCH_PART_CXX
+   name builds. The linker script also asks where tch_aligned_c and
+   tch_aligned_cxx end up, which stand here for a driver not used. */
+int tch_part_c(int value);
+int tch_part_cxx(int value);
+
+extern const char tch_asm_c[], tch_asm_cxx[];
+extern const char tch_aligned_c[], tch_aligned_cxx[];
+#ifndef TCH_PART_CC
+__attribute__((__aligned__(64))) const char tch_aligned_c[] = { 1 };
+#endif
+#ifndef TCH_PART_CXX
+__attribute__((__aligned__(64))) const char tch_aligned_cxx[] = { 1 };
+#endif
 
 /* Nothing refers to this, so only KEEP keeps it. */
 extern const int tch_kept;
@@ -43,7 +55,9 @@ extern int *tch_pointer;
 int *tch_pointer = &tch_data;
 
 /* Each pad, of a size of its own, leaves what follows out of place unless it
-   is aligned. */
+   is aligned. Where code is relaxed, it is the linker that aligns it, both at
+   the start of a section, as with tch_function_1, and within one, as with
+   tch_function_2 or tch_function_3, which share a section. */
 __attribute__((__noinline__)) int tch_pad_1(int value) {
     return (value << 1) + value + 1;
 }
@@ -56,7 +70,8 @@ __attribute__((__noinline__)) int tch_pad_2(int value) {
     return (value ^ tch_data) + (value & 5);
 }
 
-__attribute__((__noinline__, __aligned__(64))) int tch_function_2(int value) {
+__attribute__((__noinline__, __aligned__(64), __section__(".text.tch_pair")))
+int tch_function_2(int value) {
     return value + 2;
 }
 
@@ -64,7 +79,8 @@ __attribute__((__noinline__)) int tch_pad_3(int value) {
     return (value << 2) + (value ^ 9) + (value | 3) + tch_data;
 }
 
-__attribute__((__noinline__, __aligned__(64))) int tch_function_3(int value) {
+__attribute__((__noinline__, __aligned__(64), __section__(".text.tch_pair")))
+int tch_function_3(int value) {
     return value + 3;
 }
 
@@ -72,11 +88,12 @@ int tch_entry(void) {
 #ifdef TCH_LLD
     tch_data += tch_aligned_1 + tch_aligned_2 + tch_aligned_3;
 #endif
-#ifdef TCH_LTO_CC
-    tch_data += tch_lto_c(1);
+    tch_data += tch_aligned_c[0] + tch_aligned_cxx[0];
+#ifdef TCH_PART_CC
+    tch_data += tch_part_c(1) + tch_asm_c[0];
 #endif
-#ifdef TCH_LTO_CXX
-    tch_data += tch_lto_cxx(2);
+#ifdef TCH_PART_CXX
+    tch_data += tch_part_cxx(2) + tch_asm_cxx[0];
 #endif
     return tch_function_1(tch_data) + tch_pad_1(2) + tch_function_2(3) + tch_pad_2(4)
          + tch_function_3(5) + tch_pad_3(*tch_pointer);
