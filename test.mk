@@ -35,11 +35,11 @@ override _TCH_TEST_NOT_WITH := \
 override _TCH_TEST_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_TEST_NOT_WITH),$(call _TCH_WORDS,$(1)),))
 
 # The command compiling a source of the test program with a driver, with the
-# flags in the variable that a prefix and the driver name, if given, added to
-# its others, used as $(call _TCH_TEST_COMPILE,driver,source,prefix), and the
-# command linking it with flags added to the others, used as
-# $(call _TCH_TEST_LINK,flags).
-override _TCH_TEST_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_TEST_FLAGS,$(call _TCH_FLAGS,$(1)) $(if $(value 3),$($(value 3)$(1)))),$(if $(filter %.S,$(2)),-x assembler-with-cpp )'$(_TCH_DIR)$(2)') -w -c $(if $(_TCH_LLD_VERSION),-DTCH_LLD)
+# flags in the variable that a prefix and the driver name, if there is a
+# prefix, added to its others, used as
+# $(call _TCH_TEST_COMPILE,driver,source,prefix), and the command linking it
+# with flags added to the others, used as $(call _TCH_TEST_LINK,flags).
+override _TCH_TEST_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_TEST_FLAGS,$(call _TCH_FLAGS,$(1)) $(if $(3),$($(3)$(1)))),$(if $(filter %.S,$(2)),-x assembler-with-cpp )'$(_TCH_DIR)$(2)',) -w -c $(if $(_TCH_LLD_VERSION),-DTCH_LLD)
 override _TCH_TEST_LINK = LC_ALL=C $($(_TCH_LINK)) $(call _TCH_TEST_FLAGS,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS) $(1)) -nostdlib -w -Xlinker -T -Xlinker '$(_TCH_DIR)link.lds'
 
 # Check if a driver assembles the part of the test program in asm.S with flags
@@ -64,10 +64,10 @@ override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_
 # Link the test program, of the part in link.c, which the driver that links
 # compiles, and those in part.c and asm.S, which each driver builds, with flags
 # added to the others, and with the flags in the variable that a prefix and the
-# driver name, if given, added to each driver's, then run those of the build's
-# other commands that are named on it, then link it again with the part in
-# part.c compiled with LTO by the drivers named, and if that fails, again
-# without, used as $(call _TCH_TEST,flags,variables,drivers,prefix), and
+# driver name, if there is a prefix, added to each driver's, then run those of
+# the build's other commands that are named on it, then link it again with the
+# part in part.c compiled with LTO by the drivers named, and if that fails,
+# again without, used as $(call _TCH_TEST,flags,variables,drivers,prefix), and
 # expanding to TEST if the test cannot run, COMPILE or LINK if the program
 # cannot be compiled or linked, WRONG if it is linked wrongly, the variable of
 # a command that fails when it runs, or LTO if it links only without LTO, and
@@ -84,8 +84,8 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     t=$$(mktemp -d 2>&1) || { printf 'TEST %s\n' "$$t"; exit; }; \
     $(_TCH_CLEAN_UP) \
     { \
-    $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(_TCH_LINK),link.c,$(value 4)) -fno-lto $(addprefix -DTCH_PART_,$(TCH_DRIVERS)) -o "$$t/link.o") \
-    $(foreach d,$(TCH_DRIVERS),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(value 4)) -fno-lto -DTCH_PART_$(d) -o "$$t/part_$(d).o") $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),asm.S,$(value 4)) -DTCH_PART_$(d) -o "$$t/asm_$(d).o")) \
+    $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(_TCH_LINK),link.c,$(4)) -fno-lto $(addprefix -DTCH_PART_,$(TCH_DRIVERS)) -o "$$t/link.o") \
+    $(foreach d,$(TCH_DRIVERS),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -fno-lto -DTCH_PART_$(d) -o "$$t/part_$(d).o") $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),asm.S,$(4)) -DTCH_PART_$(d) -o "$$t/asm_$(d).o")) \
     out=$$($(call _TCH_TEST_LINK,$(1)) "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/part_$(d).o" "$$t/asm_$(d).o") -o "$$t/in" 2>&1 >/dev/null) || { \
         why=$$($(_TCH_WHY_FAILED)); \
         printf '%s\n' "$$out" | grep -E 'it (ignores KEEP|misaligns functions or data)' | head -n 1 | sed 's/^/WRONG /' | grep . || printf 'LINK %s\n' "$$why"; \
@@ -93,10 +93,10 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     out=$$(printf '%s\n' "$$out" | grep -E '(^|[[:space:]])relocation' | head -n 1); \
     test -z "$$out" || { printf 'WRONG %s\n' "$$out"; exit; }; \
     test -s "$$t/in" || { echo 'WRONG it writes nothing'; exit; }; \
-    $(foreach v,$(value 2),out=$$(LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
-    $(if $(value 3), \
-        $(foreach d,$(value 3),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(value 4)) -DTCH_PART_$(d) -o "$$t/lto_$(d).o")) \
-        out=$$($(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/$(if $(filter $(d),$(value 3)),lto,part)_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" 2>&1 >/dev/null) || { \
+    $(foreach v,$(2),out=$$(LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
+    $(if $(3), \
+        $(foreach d,$(3),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -DTCH_PART_$(d) -o "$$t/lto_$(d).o")) \
+        out=$$($(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/$(if $(filter $(d),$(3)),lto,part)_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" 2>&1 >/dev/null) || { \
             why=$$($(_TCH_WHY_FAILED)); \
             $(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/part_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" >/dev/null 2>&1 && printf 'LTO %s\n' "$$why" || printf 'LINK %s\n' "$$why"; \
             exit; };) \

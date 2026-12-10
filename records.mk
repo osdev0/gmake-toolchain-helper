@@ -17,8 +17,10 @@ define _TCH_NEWLINE
 endef
 
 # What a record holds, used as $(call _TCH_RECORD_OF,variable): the value, and,
-# for a driver or a command that the checks know, what it says it is.
-override _TCH_RECORD_OF = $($(1))$(if $(value _TCH_ID_$(1)), $(value _TCH_ID_$(1)))
+# for a driver or a command that the checks know, what it says it is, which is
+# empty for other variables.
+$(foreach f,$(TCH_RECORDS),$(if $(filter override,$(origin _TCH_ID_$(notdir $(f)))),,$(eval override _TCH_ID_$(notdir $(f)) :=)))
+override _TCH_RECORD_OF = $($(1))$(if $(_TCH_ID_$(1)), $(_TCH_ID_$(1)))
 
 # A value that a record holds, as it reads back, used as
 # $(call _TCH_RECORD,value), and the recipe writing it, used as

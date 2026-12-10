@@ -66,9 +66,9 @@ obj/%.c.o: %.c obj/CC obj/CFLAGS
 ```
 
 The build includes them only for goals that build something, such as not for
-`clean`, as the checks need a working toolchain. Where they are not included,
-the macros expand to nothing and the results are empty, so the lines that use
-them need no condition of their own.
+`clean`, as the checks need a working toolchain. The macros and the results
+are only defined where they are included, so the lines that use them go under
+the same condition.
 
 `init.mk` makes `CFLAGS`, `CXXFLAGS`, and `LDFLAGS` simply expanded. Names that
 start with `_TCH_` are private to the helper.
