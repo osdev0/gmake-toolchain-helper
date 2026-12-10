@@ -241,16 +241,24 @@ override _TCH_MAKE_ROOM = $(_TCH_SH) $(if $(filter $(_TCH_NOT_PROBED),$(1)),t=$$
 # is another name of the flag that compilers use in diagnostics.
 override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_MAKE_ROOM,$(2)) $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),,$(2)) -c -o $(call _TCH_OUTPUT,$(2)) 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(2),$(value 3)); echo $$?)),$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
 
-# Check if a driver fails to compile only with a flag, used as
-# $(call _TCH_BREAKS_COMPILE,driver,flag), whatever its diagnostics call the
-# flag. It is compiled as the build does, then without LTO, where the build
-# uses it, as what the build compiles without LTO takes the flag too, and what
-# compiling with LTO leaves out is only seen then, then assembled, as the build
-# may assemble with the same flags. Each is checked with
-# $(call _TCH_BREAKS_WITH,driver,flag,flags,source), with flags added to the
-# others, and a source in place of the helper's, either of which may be empty.
+# Check if two values differ, used as $(call _TCH_DIFFER,value,other), and
+# expanding to nothing if not.
+override _TCH_DIFFER = $(subst x$(1),,x$(2))$(subst x$(2),,x$(1))
+
+# Check if a driver fails to compile with a flag where it compiles without it,
+# or fails otherwise, used as $(call _TCH_BREAKS_COMPILE,driver,flag), whatever
+# its diagnostics call the flag, so that a build that fails anyway stops at
+# what fails it in the first place. It is compiled as the build does, then
+# without LTO, where the build uses it, as what the build compiles without LTO
+# takes the flag too, and what compiling with LTO leaves out is only seen then,
+# then assembled, as the build may assemble with the same flags. Each is
+# checked with $(call _TCH_BREAKS_WITH,driver,flag,flags,source), with flags
+# added to the others, and a source in place of the helper's, either of which
+# may be empty. Where it fails with the flag, it is compiled without, by
+# $(call _TCH_BREAKS_IF,error,driver,flags,source).
 override _TCH_BREAKS_COMPILE = $(or $(call _TCH_BREAKS_WITH,$(1),$(2),,),$(if $(filter 1,$(call _TCH_LTO,$($(1)) $(call _TCH_FLAGS,$(1)))),$(call _TCH_BREAKS_WITH,$(1),$(2),-fno-lto,)),$(call _TCH_BREAKS_WITH,$(1),$(2),,-x assembler-with-cpp '$(_TCH_DIR)asm.S'))
-override _TCH_BREAKS_WITH = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(value 3),$(2),$(value 4)),$(if $(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(value 3),,$(value 4)),,1))
+override _TCH_BREAKS_WITH = $(call _TCH_BREAKS_IF,$(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(value 3),$(2),$(value 4)),$(1),$(value 3),$(value 4))
+override _TCH_BREAKS_IF = $(if $(1),$(call _TCH_DIFFER,$(1),$(call _TCH_COMPILE_ERROR,$(2),$(call _TCH_FLAGS,$(2)) $(3),,$(4))))
 
 # The command compiling a source, or the helper's if it is left out, with a
 # driver and flags added to its others, printing no diagnostics, used as
@@ -269,9 +277,12 @@ override TCH_DRIVER_COMPILES_WITH = $(if $(call _TCH_COMPILE_ERROR,$(1),$(call _
 # it does, or else to nothing. Clang warns of flags it ignores.
 override TCH_DRIVER_HAS_LINK_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) $(call _TCH_LINK_NOTHING,$(_TCH_LINK_COMMAND) $(1) $(if $(filter 1,$(TCH_$(_TCH_LINK)_IS_CLANG)),-Wunused-command-line-argument)) 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(1)); echo $$?)),$(if $(call _TCH_BREAKS_LINK,$(1)),,$(1)))
 
-# Check if the driver that links fails to link nothing only with a flag, used
-# as $(call _TCH_BREAKS_LINK,flag), whatever its diagnostics call the flag.
-override _TCH_BREAKS_LINK = $(if $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS),$(1)),$(if $(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS)),,1))
+# Check if the driver that links fails to link nothing with a flag where it
+# links without it, or fails otherwise, used as $(call _TCH_BREAKS_LINK,flag),
+# whatever its diagnostics call the flag. Where it fails with the flag, it
+# links without, by $(call _TCH_LINK_BREAKS_IF,error).
+override _TCH_BREAKS_LINK = $(call _TCH_LINK_BREAKS_IF,$(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS),$(1)))
+override _TCH_LINK_BREAKS_IF = $(if $(1),$(call _TCH_DIFFER,$(1),$(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS))))
 
 # Check if the linker supports a flag, used as
 # $(call TCH_LINKER_HAS_FLAG,flag), and expanding to the flag passed on through
