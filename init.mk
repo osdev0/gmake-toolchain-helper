@@ -259,10 +259,12 @@ override _TCH_BREAKS_COMPILE = $(or $(call _TCH_BREAKS_WITH,$(1),$(2),,),$(if $(
 override _TCH_BREAKS_WITH = $(call _TCH_BREAKS_IF,$(call _TCH_COMPILE_ERROR,$(1),$(call _TCH_FLAGS,$(1)) $(value 3),$(2),$(value 4)),$(1),$(value 3),$(value 4))
 override _TCH_BREAKS_IF = $(if $(1),$(call _TCH_DIFFER,$(1),$(call _TCH_COMPILE_ERROR,$(2),$(call _TCH_FLAGS,$(2)) $(3),,$(4))))
 
-# The command compiling a source, or the helper's if it is left out, with a
-# driver and flags added to its others, printing no diagnostics, used as
-# $(call TCH_COMPILE,driver,flags,source) in a shell.
-override TCH_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(value 3),$(2)) -w 2>/dev/null
+# The command compiling the helper's source with a driver and flags added to
+# its others, printing no diagnostics, used as $(call TCH_COMPILE,driver,flags)
+# in a shell, and the same for another source, used as
+# $(call TCH_COMPILE_SOURCE,driver,flags,source).
+override TCH_COMPILE = $(call TCH_COMPILE_SOURCE,$(1),$(2),)
+override TCH_COMPILE_SOURCE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(3),$(2)) -w 2>/dev/null
 
 # Check if a driver compiles with flags added to its others, used as
 # $(call TCH_DRIVER_COMPILES_WITH,driver,flags), and expanding to the flags if

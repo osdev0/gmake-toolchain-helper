@@ -160,7 +160,9 @@ as conditions.
   `-Wl,--pack-dyn-relocs=relr`).
 - `$(call TCH_COMPILE,driver,flags)` expands to a shell command that compiles a
   trivial source with the driver, its flags, and those given (e.g. `-S -o -`),
-  printing no diagnostics. A third argument gives another source (e.g. `-`).
+  printing no diagnostics.
+- `$(call TCH_COMPILE_SOURCE,driver,flags,source)` does the same with another
+  source (e.g. `-`).
 
 ## Records
 
