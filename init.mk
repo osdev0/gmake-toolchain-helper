@@ -222,10 +222,10 @@ override _TCH_IS_OLDER = $(if $(1),$(if $(2),$(shell awk 'BEGIN{split("$(1)",a,"
 # optional, as compilers leave the value out or spell the flag differently.
 override _TCH_FLAG_NAME = -$(subst -,-?,$(patsubst -%,%,$(firstword $(subst =, ,$(1)))))
 
-# Look for a diagnostic naming the flag, or another spelling of it, in the
-# untranslated C locale. The name has to stand on its own, as "-pie" would
-# otherwise be found inside a complaint about "-no-pie".
-override _TCH_FLAG_IS_NAMED = grep -qE '(error|warning|note):.*[^[:alnum:]]($(call _TCH_FLAG_NAME,$(1))$(if $(value 2),|$(call _TCH_FLAG_NAME,$(value 2))))([^-[:alnum:]]|$$)'
+# Look for a diagnostic naming a flag, in the untranslated C locale, used as
+# $(call _TCH_FLAG_IS_NAMED,flag). The name has to stand on its own, as "-pie"
+# would otherwise be found inside a complaint about "-no-pie".
+override _TCH_FLAG_IS_NAMED = grep -qE '(error|warning|note):.*[^[:alnum:]]$(call _TCH_FLAG_NAME,$(1))([^-[:alnum:]]|$$)'
 
 # Where a compile that probes for flags writes its output, used as
 # $(call _TCH_OUTPUT,flags), and the shell code that makes room for it first,
@@ -236,10 +236,9 @@ override _TCH_OUTPUT = $(if $(filter $(_TCH_NOT_PROBED),$(1)),"$$t/out",/dev/nul
 override _TCH_MAKE_ROOM = $(_TCH_SH) $(if $(filter $(_TCH_NOT_PROBED),$(1)),t=$$(mktemp -d 2>&1) || { echo "$$t"; exit; }; $(_TCH_CLEAN_UP))
 
 # Check if a driver supports a flag when compiling, used as
-# $(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag,spelling), and expanding to
-# the flag if it does, or else to nothing. The spelling, which may be left out,
-# is another name of the flag that compilers use in diagnostics.
-override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_MAKE_ROOM,$(2)) $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),,$(2)) -c -o $(call _TCH_OUTPUT,$(2)) 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(2),$(value 3)); echo $$?)),$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
+# $(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag), and expanding to the flag if
+# it does, or else to nothing.
+override TCH_DRIVER_HAS_COMPILE_FLAG = $(if $(filter 1,$(shell $(call _TCH_MAKE_ROOM,$(2)) $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),,$(2)) -c -o $(call _TCH_OUTPUT,$(2)) 2>&1 >/dev/null | $(call _TCH_FLAG_IS_NAMED,$(2)); echo $$?)),$(if $(call _TCH_BREAKS_COMPILE,$(1),$(2)),,$(2)))
 
 # Check if two values differ, used as $(call _TCH_DIFFER,value,other), and
 # expanding to nothing if not.

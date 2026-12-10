@@ -143,9 +143,7 @@ as conditions.
 
 - `$(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag)` expands to the flag if the
   driver supports it when compiling, and it does not keep the driver from
-  compiling without LTO, where its flags enable LTO, or from assembling. A
-  third argument gives another spelling of the flag that compilers use in
-  their diagnostics (e.g. `-mcode-model` for `-mcmodel=medlow`).
+  compiling without LTO, where its flags enable LTO, or from assembling.
 - `$(call TCH_DRIVER_COMPILES_WITH,driver,flags)` expands to the flags if the
   driver compiles with them, and without LTO and when assembling as above, for
   flags that compilers do not always name when they reject them (e.g.
