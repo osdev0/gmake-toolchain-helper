@@ -99,12 +99,19 @@ Before including `check.mk`:
 - `TCH_CROSS_HINT`: what to tell the user when a driver targets another
   architecture, such as how to pick a cross compiler.
 - `TCH_TOOLS`: the variables that hold the other commands that the build runs
-  on what it links (e.g. `OBJCOPY` or `READELF`), which are checked to take it.
-- `TCH_MIN_GCC`, `TCH_MIN_CLANG`, and `TCH_MIN_LLD`: the oldest versions that
+  (e.g. `OBJCOPY` or `READELF`), those that read what it links being checked to
+  take it.
+- `TCH_MIN_GCC` and `TCH_MIN_CLANG`: the oldest versions of the drivers that
   the build works with (e.g. `4.8`).
+- `TCH_MIN_DRIVER_GNU_AS`, `TCH_MIN_DRIVER_LD_BFD`, `TCH_MIN_DRIVER_LD_GOLD`,
+  and `TCH_MIN_DRIVER_LD_LLD`: the same for the GNU as, GNU ld, gold, and LLD
+  that the drivers run, where they run those, the GNU ones by the release of
+  GNU binutils that they come with (e.g. `2.38`).
+- `TCH_MIN_LD_BFD`, `TCH_MIN_LD_GOLD`, and `TCH_MIN_LD_LLD`: the same for a
+  variable in `TCH_TOOLS` that holds GNU ld, gold, or LLD.
 - `TCH_MIN_GNU_` and `TCH_MIN_LLVM_`, followed by the name of a variable in
-  `TCH_TOOLS` (e.g. `TCH_MIN_GNU_OBJCOPY`): the same for the command that it
-  holds, where that is of GNU binutils or LLVM.
+  `TCH_TOOLS` (e.g. `TCH_MIN_GNU_OBJCOPY` or `TCH_MIN_GNU_AS`): the same for
+  any other command that it holds, where that is of GNU binutils or LLVM.
 
 Before including `records.mk`:
 

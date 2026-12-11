@@ -22,9 +22,9 @@ endif
 override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipefail; fi;
 
 # Take no settings from the environment.
-$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
 
-$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
 
 ifneq ($(filter undefined environment,$(origin TCH_DRIVERS)),)
     override TCH_DRIVERS := CC
@@ -208,6 +208,19 @@ override _TCH_RUN = LC_ALL=C $($(1)) $(call _TCH_PROBE_FLAGS,$(2)) $(4) $(call _
 # The command linking nothing with a command that links, used as
 # $(call _TCH_LINK_NOTHING,command).
 override _TCH_LINK_NOTHING = LC_ALL=C $(1) $(call _TCH_PLAIN,$(1)) -Wl,--version
+
+# The options of sed that print what a command of GNU binutils or LLVM is, and
+# its version, as "GNU 2.42" or "LLVM 18.1", from the first line that it prints
+# for --version, past anything in parentheses, as distributions put numbers of
+# their own there, but for gold, whose own number follows that of binutils.
+# LLVM 7's objcopy and strip print help alone.
+override _TCH_PROJECT_VERSION := \
+    -e '1s/^GNU gold [^0-9]*\([0-9][0-9.]*\).*/GNU \1/p' \
+    -e ':a' -e 's/([^()]*)//' -e 'ta' \
+    -e '1s/^GNU [^ ]* [^0-9]*\([0-9][0-9.]*\).*/GNU \1/p' \
+    -e 's/.*LLVM version \([0-9][0-9.]*\).*/LLVM \1/p' \
+    -e 's/.*LLD \([0-9][0-9.]*\).*/LLVM \1/p' \
+    -e 's/^OVERVIEW: [a-z]* tool$$/LLVM 7/p'
 
 # The version of a driver without flags, which it may be too old to take, used
 # as $(call _TCH_VERSION,driver).

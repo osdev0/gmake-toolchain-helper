@@ -20,6 +20,21 @@ ifneq ($(_TCH_D_MIN),)
     endif
 endif
 
+# Check that the assembler that the compiler runs is not too old for the build
+# if it is GNU as, going by the banner that it gives when run alone, as one too
+# old for what the compiler passes it fails before giving one. It is found in
+# the commands that the compiler lists, quoted or not. Clang assembles itself
+# unless told not to, which its own floor covers.
+ifneq ($(TCH_MIN_DRIVER_GNU_AS),)
+    override _TCH_D_AS_COMMAND := $(shell $(_TCH_SH) $(call _TCH_RUN,$(_TCH_D),$(call _TCH_FLAGS,$(_TCH_D)),,$(_TCH_PRINT_COMMANDS)) -c -o /dev/null 2>&1 </dev/null | sed -n -e 's/^ "\([^"]*\)".*/\1/p' -e t -e 's/^ \([^ ]*\).*/\1/p' | grep -E '(^|/)([^/]*-)?as$$' | head -n 1)
+    override _TCH_D_AS := $(if $(_TCH_D_AS_COMMAND),$(shell LC_ALL=C '$(subst ',,$(_TCH_D_AS_COMMAND))' --version 2>/dev/null </dev/null | sed -n $(_TCH_PROJECT_VERSION) | head -n 1))
+    ifeq ($(firstword $(_TCH_D_AS)),GNU)
+        ifneq ($(call _TCH_IS_OLDER,$(word 2,$(_TCH_D_AS)),$(TCH_MIN_DRIVER_GNU_AS)),)
+            $(error The assembler that the compiler $(_TCH_COMMAND_$(_TCH_D)) runs is GNU as $(word 2,$(_TCH_D_AS)): this build needs GNU as $(TCH_MIN_DRIVER_GNU_AS) or later)
+        endif
+    endif
+endif
+
 # Check that a compiler that is not given a target, as Clang is, targets the
 # architecture to build for and emits ELF objects, going by the macros it
 # defines, as GNU as cannot write an object to standard output, if it runs at

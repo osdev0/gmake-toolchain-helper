@@ -36,7 +36,12 @@ override _TCH_FUSE_LD_WORDS := $(subst -, ,$(notdir $(patsubst -fuse-ld=%,%,$(_T
 override _TCH_FUSE_LD_NAME := $(patsubst ld.%,%,$(firstword $(filter ld ld.%,$(_TCH_FUSE_LD_WORDS)) $(_TCH_FUSE_LD_WORDS)))
 # GNU ld calls itself ld, not bfd.
 override _TCH_LD_BANNER_NAME := $(patsubst bfd,ld,$(_TCH_FUSE_LD_NAME))
-override _TCH_LD_VERSION = $(shell $(call _TCH_LINK_NOTHING,$(_TCH_LINK_COMMAND)) 2>/dev/null | head -n 1)
+# The banner of the linker that runs, from the linker itself, found in the
+# commands that the driver prints, as one too old for what the driver passes it
+# fails before giving one. GCC's collect2 prints the linker's command after its
+# own version, and Clang prints its commands quoted. The banner is taken from
+# the link itself if neither is found.
+override _TCH_LD_VERSION = $(shell $(_TCH_SH) ld=$$($(call _TCH_LINK_NOTHING,$(_TCH_LINK_COMMAND)) -v 2>&1 </dev/null | sed -n -e '/^collect2 version /{' -e n -e 's/^ *\([^ ]*\).*/\1/p' -e q -e '}' -e 's/^ "\([^"]*\)".*/\1/p' | tail -n 1); { test -n "$$ld" && LC_ALL=C "$$ld" --version </dev/null || $(call _TCH_LINK_NOTHING,$(_TCH_LINK_COMMAND)) </dev/null; } 2>/dev/null | head -n 1)
 override _TCH_RUNS_LD_NAMED = $(if $(1),$(shell $(_TCH_SH) ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(1)([^[:alnum:]]|$$)'; echo $$?),1)
 # A path can have any name, and ld is LLD on some systems, so look for what it
 # prints itself, if it runs, and for the name only if it is not a path.
@@ -80,8 +85,14 @@ override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER)
 ifeq ($(_TCH_LLD_VERSION)$(shell $(_TCH_SH) printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
     $(error The linker is not GNU ld, gold, or LLD, but $(_TCH_LD_BANNER))
 endif
-ifneq ($(call _TCH_IS_OLDER,$(_TCH_LLD_VERSION),$(TCH_MIN_LLD)),)
-    $(error The linker is LLD $(_TCH_LLD_VERSION): this build needs LLD $(TCH_MIN_LLD) or later)
+ifneq ($(call _TCH_IS_OLDER,$(_TCH_LLD_VERSION),$(TCH_MIN_DRIVER_LD_LLD)),)
+    $(error The linker is LLD $(_TCH_LLD_VERSION): this build needs LLD $(TCH_MIN_DRIVER_LD_LLD) or later)
+endif
+override _TCH_GNU_LD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n $(_TCH_PROJECT_VERSION) | sed -n 's/^GNU //p')
+override _TCH_GNU_LD_NAME := $(if $(filter gold,$(word 2,$(_TCH_LD_BANNER))),gold of binutils,GNU ld)
+override _TCH_GNU_LD_MIN := $(if $(filter gold,$(word 2,$(_TCH_LD_BANNER))),$(TCH_MIN_DRIVER_LD_GOLD),$(TCH_MIN_DRIVER_LD_BFD))
+ifneq ($(call _TCH_IS_OLDER,$(_TCH_GNU_LD_VERSION),$(_TCH_GNU_LD_MIN)),)
+    $(error The linker is $(_TCH_GNU_LD_NAME) $(_TCH_GNU_LD_VERSION): this build needs $(_TCH_GNU_LD_NAME) $(_TCH_GNU_LD_MIN) or later)
 endif
 ifneq ($(_TCH_LD_BANNER),)
     ifneq ($(_TCH_FUSE_LD),)
