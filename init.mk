@@ -365,8 +365,9 @@ override TCH_LINKER_HAS_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) ! LC_ALL=C $(_
 # through the driver if it does, or else to nothing. It links nothing, as LLD
 # lists no keywords in its help and newer GNU ld stop at --version before
 # warning of unknown ones. Any mention counts, as gold does not call it an
-# error.
-override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,-z,$(1) -o /dev/null 2>&1 >/dev/null | grep -qE '[^-[:alnum:]]$(1)([^-[:alnum:]]|$$)'; echo $$?)),-Wl$(TCH_COMMA)-z$(TCH_COMMA)$(1))
+# error, as does one of -z itself, which linkers of other formats than ELF may
+# not know.
+override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,-z,$(1) -o /dev/null 2>&1 >/dev/null | grep -qE '[^-[:alnum:]](-z|$(1))([^-[:alnum:]]|$$)'; echo $$?)),-Wl$(TCH_COMMA)-z$(TCH_COMMA)$(1))
 
 # Shell code printing why a command whose diagnostics are in "out" failed: the
 # first line that is neither a warning or a note nor says where a diagnostic
