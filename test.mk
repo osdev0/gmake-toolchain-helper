@@ -59,13 +59,13 @@ override _TCH_TEST_ASSEMBLES = $(if $(filter 0,$(shell $(_TCH_SH) $(call _TCH_TE
 override _TCH_TEST_RUN = out=$$($(2) 2>&1 >/dev/null) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(1) "$$out"; exit; };
 
 # The arguments of those of the build's other commands that read what the
-# linker links.
+# linker links. strip strips a copy in place, as llvm-strip 10 takes no -o.
 override _TCH_TEST_NM := "$$t/in"
 override _TCH_TEST_OBJCOPY := -O binary "$$t/in" "$$t/out"
 override _TCH_TEST_OBJDUMP := -d "$$t/in"
 override _TCH_TEST_READELF := -a "$$t/in"
 override _TCH_TEST_SIZE := "$$t/in"
-override _TCH_TEST_STRIP := -o "$$t/out" "$$t/in"
+override _TCH_TEST_STRIP := "$$t/out"
 override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_TOOLS))
 
 # Link the test program, of the part in link.c, which the driver that links
@@ -99,7 +99,7 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     out=$$(printf '%s\n' "$$out" | grep -E '(^|[[:space:]])relocation' | head -n 1); \
     test -z "$$out" || { printf 'WRONG %s\n' "$$out"; exit; }; \
     test -s "$$t/in" || { echo 'WRONG it writes nothing'; exit; }; \
-    $(foreach v,$(2),out=$$(LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
+    $(foreach v,$(2),out=$$($(if $(filter STRIP,$(v)),cp "$$t/in" "$$t/out" &&) LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
     $(if $(3), \
         $(foreach d,$(3),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -DTCH_PART_$(d) -o "$$t/lto_$(d).o")) \
         out=$$($(call _TCH_TEST_LINK,$(1)) -Wl$(TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/$(if $(filter $(d),$(3)),lto,part)_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" 2>&1 >/dev/null) || { \
