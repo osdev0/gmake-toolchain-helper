@@ -36,11 +36,13 @@ endif
 # Check that the assembler that the compiler runs is not too old for the build
 # if it is GNU as, going by the banner that it gives when run alone, as one too
 # old for what the compiler passes it fails before giving one. It is found in
-# the commands that the compiler lists, quoted or not. Clang assembles itself
-# unless told not to, which its own floor covers. A minimum of none refuses
-# GNU as.
+# the commands that the compiler lists, quoted or not, as "as", or as "gas", as
+# several systems name GNU binutils with a g before them, such as OpenBSD, whose
+# GCC runs it so, maybe after a target. Clang assembles itself unless told not
+# to, which its own floor covers. A minimum of none refuses GNU as. Linkers and
+# the other tools are known by their banners, whatever their names.
 ifneq ($(TCH_MIN_DRIVER_GNU_AS),)
-    override _TCH_D_AS_COMMAND := $(shell $(_TCH_SH) $(call _TCH_RUN,$(_TCH_D),$(call _TCH_FLAGS,$(_TCH_D)),,$(_TCH_PRINT_COMMANDS)) -c -o /dev/null 2>&1 </dev/null | sed -n -e 's/^ "\([^"]*\)".*/\1/p' -e t -e 's/^ \([^ ]*\).*/\1/p' | grep -E '(^|/)([^/]*-)?as$$' | head -n 1)
+    override _TCH_D_AS_COMMAND := $(shell $(_TCH_SH) $(call _TCH_RUN,$(_TCH_D),$(call _TCH_FLAGS,$(_TCH_D)),,$(_TCH_PRINT_COMMANDS)) -c -o /dev/null 2>&1 </dev/null | sed -n -e 's/^ "\([^"]*\)".*/\1/p' -e t -e 's/^ \([^ ]*\).*/\1/p' | grep -E '(^|/)([^/]*-)?g?as$$' | head -n 1)
     override _TCH_D_AS := $(if $(_TCH_D_AS_COMMAND),$(shell LC_ALL=C '$(subst ',,$(_TCH_D_AS_COMMAND))' --version 2>/dev/null </dev/null | sed -n $(_TCH_PROJECT_VERSION) | head -n 1))
     ifeq ($(firstword $(_TCH_D_AS)),GNU)
         ifeq ($(TCH_MIN_DRIVER_GNU_AS),none)
