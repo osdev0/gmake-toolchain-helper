@@ -2,7 +2,7 @@
    test program in link.c, whose assertions fail the link where it goes wrong.
    Those of how linker scripts are followed hold only where tch_check_script
    is 1, as the build links with a script of its own. It uses only what LLD 4,
-   GNU ld 2.18, and gold 2.24 take. */
+   GNU ld 2.17, and gold 2.24 take. */
 ENTRY(tch_entry)
 
 PHDRS
