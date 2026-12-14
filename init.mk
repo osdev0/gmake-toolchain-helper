@@ -36,10 +36,10 @@ ifneq ($(_TCH_TMP_ERROR),)
 endif
 
 # Take no settings from the environment.
-$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_% TCH_MIN_NASM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_FORMAT TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_% TCH_MIN_NASM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
 
 # Set those that the build leaves unset, as make warns of undefined variables.
-$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_FORMAT TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
 
 ifneq ($(filter undefined environment,$(origin TCH_DRIVERS)),)
     override TCH_DRIVERS := CC
@@ -305,6 +305,13 @@ override TCH_COMPILE_SOURCE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(3),
 # or else to nothing, for checks of the build's own, such as of what a flag
 # does that some compilers take and ignore. A "#" in it is spelt "\#".
 override TCH_DRIVER_COMPILES_SOURCE = $(filter 1,$(shell $(_TCH_SH) printf '%s\n' '$(subst ','\'',$(2))' | $(call TCH_COMPILE_SOURCE,$(1),-c -o /dev/null,-) && echo 1))
+
+# The format of the objects that a driver writes, used as
+# $(call _TCH_OBJECT_FORMAT,driver), going by the first bytes of one that it
+# compiles with its flags, and expanding to ELF, Mach-O, PE (for COFF), or
+# unknown, or to nothing where it does not compile. It is compiled without
+# LTO, which would write bitcode instead.
+override _TCH_OBJECT_FORMAT = $(shell $(_TCH_SH) test -n "$$t" || exit; $(call TCH_COMPILE,$(1),-fno-lto -c -o "$$t/out") || exit; case $$(od -A n -t x1 -N 4 "$$t/out" | tr -d ' \n') in (7f454c46) echo ELF ;; (cffaedfe|cefaedfe|feedfacf|feedface) echo Mach-O ;; (4c01*|6486*|64aa*|c401*|0000ffff) echo PE ;; (*) echo unknown ;; esac)
 
 # The flags in the ELF header of an object that a driver compiles from an empty
 # source with its flags, used as $(call TCH_DRIVER_ELF_FLAGS,driver), and

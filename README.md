@@ -34,6 +34,7 @@ LDFLAGS :=
 override TCH_DRIVERS := CC CXX
 override TCH_ARCH := x86_64
 override TCH_TARGET_MACRO := __x86_64__
+override TCH_FORMAT := ELF
 override TCH_CLANG_TARGET := x86_64-unknown-none-elf
 include gmake-toolchain-helper/init.mk
 
@@ -96,6 +97,9 @@ Before including `check.mk`:
 - `TCH_TARGET_FLAGS`: those of the build's own flags that pick the
   architecture (e.g. `-m32`), with which the macro is looked for if the driver
   does not take all of the flags.
+- `TCH_FORMAT`: the name of the object format to build, `ELF`, `PE`, or
+  `Mach-O`, which errors give. Every driver is rejected if an object that it
+  compiles is of another format.
 - `TCH_CROSS_HINT`: what to tell the user when a driver targets another
   architecture, such as how to pick a cross compiler.
 - `TCH_TOOLS`: the variables that hold the other commands that the build runs
@@ -125,7 +129,7 @@ Before including `records.mk`:
 
 The drivers have to be GCC or Clang. `check.mk` has Clang link with LLD unless
 the user picks another linker, adding what that takes to `LDFLAGS`. The linker
-has to be GNU ld, gold, or LLD. Where
+has to be GNU ld, gold, or LLD where it links ELF objects. Where
 Clang leaves the code model that its flags give out of its LTO objects, as
 before version 8, or the ABI, that they give or else its default, as some do
 for LoongArch and RISC-V, `check.mk` adds what gives it to LTO to `LDFLAGS` as
@@ -172,7 +176,8 @@ sets, as make splits the arguments at commas (e.g.
 - `$(call TCH_DRIVER_LINKS_WITH,flags)` expands to the flags if the driver that
   links links a test program correctly with them, and the build's other
   commands take it, for flags that change what is linked (e.g.
-  `-Wl,--pack-dyn-relocs=relr`).
+  `-Wl,--pack-dyn-relocs=relr`). The test program is an ELF one, so it expands
+  to nothing for builds of other formats.
 - `$(call TCH_DRIVER_COMPILES_SOURCE,driver,source)` expands to 1 if the driver
   compiles the source, given as its text, with its flags, for checks of the
   build's own, such as that `-malign-double` aligns 64-bit types to 8 bytes,

@@ -53,11 +53,10 @@ ifneq ($(TCH_MIN_DRIVER_GNU_AS),)
 endif
 
 # Check that a compiler that is not given a target, as Clang is, targets the
-# architecture to build for and emits ELF objects, going by the macros it
-# defines, as GNU as cannot write an object to standard output, if it runs at
-# all. They are looked for with all the flags, or else with those of the
-# build's own that pick the architecture, as a compiler that does not take the
-# others says so itself.
+# architecture to build for, going by the macros it defines, if it runs at all.
+# They are looked for with all the flags, or else with those of the build's own
+# that pick the architecture, as a compiler that does not take the others says
+# so itself.
 ifeq ($(_TCH_TARGET_$(_TCH_D))$(call _TCH_DEFINES,$(_TCH_D),__GNUC__,),__GNUC__)
     override _TCH_D_MACRO_FLAGS := $(if $(call _TCH_DEFINES,$(_TCH_D),__GNUC__,$(call _TCH_FLAGS,$(_TCH_D))),$(call _TCH_FLAGS,$(_TCH_D)),$(TCH_TARGET_FLAGS))
     ifneq ($(TCH_TARGET_MACRO),)
@@ -66,7 +65,14 @@ ifeq ($(_TCH_TARGET_$(_TCH_D))$(call _TCH_DEFINES,$(_TCH_D),__GNUC__,),__GNUC__)
             $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) $(if $(_TCH_D_MACHINE),targets $(_TCH_D_MACHINE) and not,does not target) $(or $(TCH_ARCH),the architecture to build for)$(if $(TCH_CROSS_HINT),: $(TCH_CROSS_HINT)))
         endif
     endif
-    ifeq ($(call _TCH_DEFINES,$(_TCH_D),__ELF__,$(_TCH_D_MACRO_FLAGS)),)
-        $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) does not emit ELF objects)
+endif
+
+# Check that the compiler emits objects of the format to build, going by an
+# object that it writes, as Clang before 17 does not define __ELF__ for all ELF
+# targets. One that does not compile says why itself.
+override _TCH_FORMAT_$(_TCH_D) := $(call _TCH_OBJECT_FORMAT,$(_TCH_D))
+ifneq ($(TCH_FORMAT),)
+    ifneq ($(filter-out $(TCH_FORMAT),$(_TCH_FORMAT_$(_TCH_D))),)
+        $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) $(if $(filter unknown,$(_TCH_FORMAT_$(_TCH_D))),does not emit $(TCH_FORMAT) objects,emits $(_TCH_FORMAT_$(_TCH_D)) objects$(TCH_COMMA) not $(TCH_FORMAT) ones))
     endif
 endif

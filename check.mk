@@ -78,12 +78,17 @@ ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
     endif
 endif
 
+# Whether the driver that links emits ELF objects, as the test program of
+# link.mk is an ELF one, and the build relies on how GNU ld, gold, and LLD link
+# those.
+override _TCH_LINKS_ELF := $(if $(filter ELF,$(_TCH_FORMAT_$(_TCH_LINK))),1)
+
 # Check that the linker that runs, if any, is a supported one, going by its
-# banner, not too old for the build, or refused by a minimum of none, and the
-# one asked for.
+# banner, where it links ELF objects, not too old for the build, or refused by
+# a minimum of none, and the one asked for.
 override _TCH_LD_BANNER := $(_TCH_LD_VERSION)
 override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n 's/.*LLD \([0-9][0-9.]*\).*/\1/p')
-ifeq ($(_TCH_LLD_VERSION)$(shell $(_TCH_SH) printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
+ifeq ($(_TCH_LINKS_ELF)$(_TCH_LLD_VERSION)$(shell $(_TCH_SH) printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),11)
     $(error The linker is not GNU ld, gold, or LLD, but $(_TCH_LD_BANNER))
 endif
 ifneq ($(_TCH_LLD_VERSION),)

@@ -104,5 +104,6 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
 # Check if the driver that links links the test program correctly with flags
 # added to its others, and the build's other commands take it, used as
 # $(call TCH_DRIVER_LINKS_WITH,flags), and expanding to the flags if so, or
-# else to nothing.
-override TCH_DRIVER_LINKS_WITH = $(if $(1),$(if $(call _TCH_TEST,$(1),$(_TCH_TEST_TOOLS),,),,$(1)))
+# else to nothing, as for builds of other formats than ELF, as the test program
+# is an ELF one.
+override TCH_DRIVER_LINKS_WITH = $(if $(1),$(if $(_TCH_LINKS_ELF),$(if $(call _TCH_TEST,$(1),$(_TCH_TEST_TOOLS),,),,$(1))))

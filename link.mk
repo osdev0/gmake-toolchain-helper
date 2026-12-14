@@ -10,7 +10,7 @@ endif
 # A test program that cannot be compiled or linked at all tells nothing of the
 # linker, as the build's own link fails as well. The test program is an ELF
 # one, so builds of other formats are not checked.
-override _TCH_TEST_ERROR := $(call _TCH_TEST,,$(_TCH_TEST_TOOLS),$(_TCH_LTO_DRIVERS),)
+override _TCH_TEST_ERROR := $(if $(_TCH_LINKS_ELF),$(call _TCH_TEST,,$(_TCH_TEST_TOOLS),$(_TCH_LTO_DRIVERS),))
 
 # Some linkers misalign or do not link code that is left to linker relaxation
 # to align, so where the test program is linked wrongly or not at all, build it
