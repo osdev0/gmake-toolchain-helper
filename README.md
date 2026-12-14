@@ -102,16 +102,19 @@ Before including `check.mk`:
   (e.g. `OBJCOPY` or `READELF`), those that read what it links being checked to
   take it.
 - `TCH_MIN_GCC` and `TCH_MIN_CLANG`: the oldest versions of the drivers that
-  the build works with (e.g. `4.8`).
+  the build works with (e.g. `4.8`), or `none` for one that it does not work
+  with at all.
 - `TCH_MIN_DRIVER_GNU_AS`, `TCH_MIN_DRIVER_LD_BFD`, `TCH_MIN_DRIVER_LD_GOLD`,
   and `TCH_MIN_DRIVER_LD_LLD`: the same for the GNU as, GNU ld, gold, and LLD
   that the drivers run, where they run those, the GNU ones by the release of
-  GNU binutils that they come with (e.g. `2.38`).
+  GNU binutils that they come with (e.g. `2.38`), or `none` for one that the
+  build does not work with at all.
 - `TCH_MIN_LD_BFD`, `TCH_MIN_LD_GOLD`, and `TCH_MIN_LD_LLD`: the same for a
   variable in `TCH_TOOLS` that holds GNU ld, gold, or LLD.
-- `TCH_MIN_GNU_` and `TCH_MIN_LLVM_`, followed by the name of a variable in
-  `TCH_TOOLS` (e.g. `TCH_MIN_GNU_OBJCOPY` or `TCH_MIN_GNU_AS`): the same for
-  any other command that it holds, where that is of GNU binutils or LLVM.
+- `TCH_MIN_GNU_`, `TCH_MIN_LLVM_`, and `TCH_MIN_NASM_`, followed by the name of
+  a variable in `TCH_TOOLS` (e.g. `TCH_MIN_GNU_OBJCOPY` or `TCH_MIN_NASM_NASM`):
+  the same for any other command that it holds, where that is of GNU binutils,
+  LLVM, or nasm.
 
 Before including `records.mk`:
 
@@ -120,8 +123,9 @@ Before including `records.mk`:
 
 ## Results
 
-`check.mk` has Clang link with LLD unless the user picks another linker, adding
-what that takes to `LDFLAGS`. The linker has to be GNU ld, gold, or LLD. Where
+The drivers have to be GCC or Clang. `check.mk` has Clang link with LLD unless
+the user picks another linker, adding what that takes to `LDFLAGS`. The linker
+has to be GNU ld, gold, or LLD. Where
 Clang leaves the code model that its flags give out of its LTO objects, as
 before version 8, or the ABI, that they give or else its default, as some do
 for LoongArch and RISC-V, `check.mk` adds what gives it to LTO to `LDFLAGS` as

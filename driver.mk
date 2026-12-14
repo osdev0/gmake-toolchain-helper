@@ -10,25 +10,42 @@ endif
 # Check if the compiler or its flags enable LTO.
 override TCH_$(_TCH_D)_LTO := $(call _TCH_LTO,$($(_TCH_D)) $(call _TCH_FLAGS,$(_TCH_D)))
 
-# Check that the compiler is not too old for the build.
-override _TCH_D_NAME := $(if $(filter 1,$(TCH_$(_TCH_D)_IS_CLANG)),Clang,GCC)
-override _TCH_D_MIN := $(if $(filter 1,$(TCH_$(_TCH_D)_IS_CLANG)),$(TCH_MIN_CLANG),$(TCH_MIN_GCC))
-ifneq ($(_TCH_D_MIN),)
-    override _TCH_D_VERSION := $(call _TCH_VERSION,$(_TCH_D))
-    ifneq ($(call _TCH_IS_OLDER,$(_TCH_D_VERSION),$(_TCH_D_MIN)),)
-        $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) is $(_TCH_D_NAME) $(_TCH_D_VERSION): this build needs $(_TCH_D_NAME) $(_TCH_D_MIN) or later)
+# Check that the compiler is GCC or Clang, going by the macros that it defines,
+# as the other checks cannot vouch for others. One that does not run at all
+# says so itself.
+override _TCH_D_VERSION := $(call _TCH_VERSION,$(_TCH_D))
+ifeq ($(_TCH_D_VERSION),)
+    ifneq ($(shell $(_TCH_SH) $(_TCH_COMMAND_$(_TCH_D)) -dM -E -x $(_TCH_LANG_$(_TCH_D)) /dev/null >/dev/null 2>&1 </dev/null && echo 1),)
+        $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) is neither GCC nor Clang)
     endif
+endif
+
+# Check that the compiler is one that the build works with, and not too old for
+# it. A minimum of none refuses it.
+override _TCH_D_NAME := $(if $(filter 1,$(TCH_$(_TCH_D)_IS_CLANG)),Clang,GCC)
+override _TCH_D_OTHER := $(if $(filter 1,$(TCH_$(_TCH_D)_IS_CLANG)),GCC,Clang)
+override _TCH_D_MIN := $(TCH_MIN_$(call _TCH_UPPER,$(_TCH_D_NAME)))
+override _TCH_D_OTHER_MIN := $(filter-out none,$(TCH_MIN_$(call _TCH_UPPER,$(_TCH_D_OTHER))))
+ifeq ($(_TCH_D_MIN),none)
+    $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) is $(_TCH_D_NAME), $(if $(_TCH_D_OTHER_MIN),but this build needs $(_TCH_D_OTHER) $(_TCH_D_OTHER_MIN) or later,which this build does not work with))
+endif
+ifneq ($(call _TCH_IS_OLDER,$(_TCH_D_VERSION),$(_TCH_D_MIN)),)
+    $(error The compiler $(_TCH_COMMAND_$(_TCH_D)) is $(_TCH_D_NAME) $(_TCH_D_VERSION): this build needs $(_TCH_D_NAME) $(_TCH_D_MIN) or later)
 endif
 
 # Check that the assembler that the compiler runs is not too old for the build
 # if it is GNU as, going by the banner that it gives when run alone, as one too
 # old for what the compiler passes it fails before giving one. It is found in
 # the commands that the compiler lists, quoted or not. Clang assembles itself
-# unless told not to, which its own floor covers.
+# unless told not to, which its own floor covers. A minimum of none refuses
+# GNU as.
 ifneq ($(TCH_MIN_DRIVER_GNU_AS),)
     override _TCH_D_AS_COMMAND := $(shell $(_TCH_SH) $(call _TCH_RUN,$(_TCH_D),$(call _TCH_FLAGS,$(_TCH_D)),,$(_TCH_PRINT_COMMANDS)) -c -o /dev/null 2>&1 </dev/null | sed -n -e 's/^ "\([^"]*\)".*/\1/p' -e t -e 's/^ \([^ ]*\).*/\1/p' | grep -E '(^|/)([^/]*-)?as$$' | head -n 1)
     override _TCH_D_AS := $(if $(_TCH_D_AS_COMMAND),$(shell LC_ALL=C '$(subst ',,$(_TCH_D_AS_COMMAND))' --version 2>/dev/null </dev/null | sed -n $(_TCH_PROJECT_VERSION) | head -n 1))
     ifeq ($(firstword $(_TCH_D_AS)),GNU)
+        ifeq ($(TCH_MIN_DRIVER_GNU_AS),none)
+            $(error The assembler that the compiler $(_TCH_COMMAND_$(_TCH_D)) runs is GNU as $(word 2,$(_TCH_D_AS)), which this build does not work with)
+        endif
         ifneq ($(call _TCH_IS_OLDER,$(word 2,$(_TCH_D_AS)),$(TCH_MIN_DRIVER_GNU_AS)),)
             $(error The assembler that the compiler $(_TCH_COMMAND_$(_TCH_D)) runs is GNU as $(word 2,$(_TCH_D_AS)): this build needs GNU as $(TCH_MIN_DRIVER_GNU_AS) or later)
         endif

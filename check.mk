@@ -79,11 +79,17 @@ ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
 endif
 
 # Check that the linker that runs, if any, is a supported one, going by its
-# banner, not too old for the build, and the one asked for.
+# banner, not too old for the build, or refused by a minimum of none, and the
+# one asked for.
 override _TCH_LD_BANNER := $(_TCH_LD_VERSION)
 override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n 's/.*LLD \([0-9][0-9.]*\).*/\1/p')
 ifeq ($(_TCH_LLD_VERSION)$(shell $(_TCH_SH) printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),1)
     $(error The linker is not GNU ld, gold, or LLD, but $(_TCH_LD_BANNER))
+endif
+ifneq ($(_TCH_LLD_VERSION),)
+    ifeq ($(TCH_MIN_DRIVER_LD_LLD),none)
+        $(error The linker is LLD $(_TCH_LLD_VERSION), which this build does not work with)
+    endif
 endif
 ifneq ($(call _TCH_IS_OLDER,$(_TCH_LLD_VERSION),$(TCH_MIN_DRIVER_LD_LLD)),)
     $(error The linker is LLD $(_TCH_LLD_VERSION): this build needs LLD $(TCH_MIN_DRIVER_LD_LLD) or later)
@@ -91,6 +97,11 @@ endif
 override _TCH_GNU_LD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n $(_TCH_PROJECT_VERSION) | sed -n 's/^GNU //p')
 override _TCH_GNU_LD_NAME := $(if $(filter gold,$(word 2,$(_TCH_LD_BANNER))),gold of binutils,GNU ld)
 override _TCH_GNU_LD_MIN := $(if $(filter gold,$(word 2,$(_TCH_LD_BANNER))),$(TCH_MIN_DRIVER_LD_GOLD),$(TCH_MIN_DRIVER_LD_BFD))
+ifneq ($(_TCH_GNU_LD_VERSION),)
+    ifeq ($(_TCH_GNU_LD_MIN),none)
+        $(error The linker is $(_TCH_GNU_LD_NAME) $(_TCH_GNU_LD_VERSION), which this build does not work with)
+    endif
+endif
 ifneq ($(call _TCH_IS_OLDER,$(_TCH_GNU_LD_VERSION),$(_TCH_GNU_LD_MIN)),)
     $(error The linker is $(_TCH_GNU_LD_NAME) $(_TCH_GNU_LD_VERSION): this build needs $(_TCH_GNU_LD_NAME) $(_TCH_GNU_LD_MIN) or later)
 endif

@@ -36,7 +36,7 @@ ifneq ($(_TCH_TMP_ERROR),)
 endif
 
 # Take no settings from the environment.
-$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
+$(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_% TCH_MIN_NASM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
 
 # Set those that the build leaves unset, as make warns of undefined variables.
 $(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
@@ -75,6 +75,9 @@ override TCH_COMMA := ,
 override _TCH_HASH := \#
 override _TCH_EMPTY :=
 override _TCH_SPACE := $(_TCH_EMPTY) $(_TCH_EMPTY)
+
+# A word in capitals, used as $(call _TCH_UPPER,word).
+override _TCH_UPPER = $(shell printf '%s\n' '$(1)' | tr a-z A-Z)
 
 # Words with what stands between each of those named and its value replaced,
 # used as $(call _TCH_JOIN,names,between,replacement,words), where the words
@@ -226,12 +229,14 @@ override _TCH_RUN = LC_ALL=C $($(1)) $(call _TCH_PROBE_FLAGS,$(2)) $(4) $(call _
 # $(call _TCH_LINK_NOTHING,command).
 override _TCH_LINK_NOTHING = LC_ALL=C $(1) $(call _TCH_PLAIN,$(1)) -Wl,--version
 
-# The options of sed that print what a command of GNU binutils or LLVM is, and
-# its version, as "GNU 2.42" or "LLVM 18.1", from the first line that it prints
-# for --version, past anything in parentheses, as distributions put numbers of
-# their own there, but for gold, whose own number follows that of binutils.
-# LLVM 7's objcopy and strip print help alone.
+# The options of sed that print what a command of GNU binutils, LLVM, or nasm
+# is, and its version, as "GNU 2.42", "LLVM 18.1", or "NASM 2.16", from the
+# first line that it prints for --version, past anything in parentheses, as
+# distributions put numbers of their own there, but for gold, whose own number
+# follows that of binutils. LLVM 7's objcopy and strip print help alone, and
+# nasm before 2.15 knows only -v.
 override _TCH_PROJECT_VERSION := \
+    -e '1s/^NASM version \([0-9][0-9.]*\).*/NASM \1/p' \
     -e '1s/^GNU gold [^0-9]*\([0-9][0-9.]*\).*/GNU \1/p' \
     -e ':a' -e 's/([^()]*)//' -e 'ta' \
     -e '1s/^GNU [^ ]* [^0-9]*\([0-9][0-9.]*\).*/GNU \1/p' \
