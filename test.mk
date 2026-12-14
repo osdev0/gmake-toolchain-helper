@@ -38,9 +38,11 @@ override _TCH_TEST_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_TEST_N
 # flags in the variable that a prefix and the driver name, if there is a
 # prefix, added to its others, used as
 # $(call _TCH_TEST_COMPILE,driver,source,prefix), and the command linking it
-# with flags added to the others, used as $(call _TCH_TEST_LINK,flags).
+# with flags added to the others, used as $(call _TCH_TEST_LINK,flags). Its
+# assertions of how linker scripts are followed hold where TCH_LINKER_SCRIPT is
+# 1.
 override _TCH_TEST_COMPILE = $(call _TCH_RUN,$(1),$(call _TCH_TEST_FLAGS,$(call _TCH_FLAGS,$(1)) $(if $(3),$($(3)$(1)))),$(if $(filter %.S,$(2)),-x assembler-with-cpp )'$(_TCH_DIR)$(2)',) -w -c $(if $(_TCH_LLD_VERSION),-DTCH_LLD)
-override _TCH_TEST_LINK = LC_ALL=C $($(_TCH_LINK)) $(call _TCH_TEST_FLAGS,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS) $(1)) -nostdlib -w -Xlinker -T -Xlinker '$(_TCH_DIR)link.lds'
+override _TCH_TEST_LINK = LC_ALL=C $($(_TCH_LINK)) $(call _TCH_TEST_FLAGS,$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS) $(1)) -nostdlib -w -Xlinker -T -Xlinker '$(_TCH_DIR)link.lds' -Xlinker --defsym -Xlinker tch_check_script=$(if $(filter 1,$(TCH_LINKER_SCRIPT)),1,0)
 
 # Check if a driver assembles the part of the test program in asm.S with flags
 # added to its others, used as $(call _TCH_TEST_ASSEMBLES,driver,flags), and

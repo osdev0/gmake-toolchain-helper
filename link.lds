@@ -1,6 +1,8 @@
 /* Part of gmake-toolchain-helper (see README.md). The linker script of the
    test program in link.c, whose assertions fail the link where it goes wrong.
-   It uses only what LLD 4, GNU ld 2.18, and gold 2.24 take. */
+   Those of how linker scripts are followed hold only where tch_check_script
+   is 1, as the build links with a script of its own. It uses only what LLD 4,
+   GNU ld 2.18, and gold 2.24 take. */
 ENTRY(tch_entry)
 
 PHDRS
@@ -74,8 +76,9 @@ SECTIONS
     }
 }
 
-ASSERT(tch_keep_end - tch_keep_start == 4, "it ignores KEEP")
-ASSERT((tch_marked >= tch_mark) * (tch_marked - tch_mark < 4),
+ASSERT((tch_check_script == 0) + (tch_keep_end - tch_keep_start == 4), "it ignores KEEP")
+ASSERT((tch_check_script == 0) +
+       (tch_marked >= tch_mark) * (tch_marked - tch_mark < 4),
        "it sets symbols where the script does not")
 ASSERT((tch_aligned_1 & 63) == 0, "it misaligns functions or data")
 ASSERT((tch_aligned_2 & 63) == 0, "it misaligns functions or data")

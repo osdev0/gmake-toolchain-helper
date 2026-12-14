@@ -17,10 +17,13 @@ The build includes these files in turn:
 2. `check.mk`, once the build has added its own flags. It checks the toolchain
    and stops the build with an error where it is one that the build does not
    work with.
-3. `link.mk`, once the flags are final. It links a test program with them, and
-   stops the build if the linker does so wrongly, as some do without failing,
-   if one of the build's other commands does not take what it links, or if
-   the program links only without LTO, where a driver uses it.
+3. `link.mk`, if the build wants it, once the flags are final. It links a test
+   program with them, and stops the build if the linker does so wrongly, as
+   some do without failing, if one of the build's other commands does not take
+   what it links, or if the program links only without LTO, where a driver
+   uses it. Where the build links with a linker script of its own, it also
+   checks that the linker follows one, as `TCH_LINKER_SCRIPT` asks. The test
+   program is an ELF one, so builds of other formats are not checked.
 4. `records.mk`, once the variables it records are final. It makes the records
    that the build's files depend on (see Records).
 
@@ -37,6 +40,7 @@ override TCH_TARGET_MACRO := __x86_64__
 override TCH_FORMAT := ELF
 override TCH_CLANG_TARGET := x86_64-unknown-none-elf
 override TCH_CLANG_LD := lld
+override TCH_LINKER_SCRIPT := 1
 include gmake-toolchain-helper/init.mk
 
 override CFLAGS += \
@@ -123,6 +127,12 @@ Before including `check.mk`:
   a variable in `TCH_TOOLS` (e.g. `TCH_MIN_GNU_OBJCOPY` or `TCH_MIN_NASM_NASM`):
   the same for any other command that it holds, where that is of GNU binutils,
   LLVM, or nasm.
+
+Before including `link.mk`:
+
+- `TCH_LINKER_SCRIPT`: 1 if the build links with a linker script of its own,
+  for `link.mk` to check that the linker follows `KEEP` and sets symbols where
+  a script does, as some do not.
 
 Before including `records.mk`:
 
