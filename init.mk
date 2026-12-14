@@ -18,8 +18,22 @@ ifneq ($(_TCH_MISSING),)
 endif
 
 # Shell code undoing the options that the build may have the shell run with,
-# such as -e and pipefail, as the checks' commands do not allow for them.
-override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipefail; fi;
+# such as -e and pipefail, as the checks' commands do not allow for them, and
+# making a temporary directory, $$t, for the files of the check, which the
+# tools that it runs make their own temporary files in too, as some leave them
+# behind where they are killed, as GCC 4.8's collect2 is where the check stops
+# reading what it prints. The shell removes it when it exits, which some shells
+# do at a signal only if they trap it. The traps are set first, as the signal
+# may come while the directory is made. Where it cannot be made, $$t is empty,
+# and $$tmp_error says why.
+override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipefail; fi; t=; trap 'rm -rf "$$t"' EXIT; trap 'exit 1' HUP INT TERM; if tmp_error=$$(mktemp -d 2>&1); then t=$$tmp_error; TMPDIR=$$t; export TMPDIR; fi;
+
+# Check that the checks have a temporary directory, as those that find no $$t
+# would pass anything, or be left out.
+override _TCH_TMP_ERROR := $(shell $(_TCH_SH) test -n "$$t" || printf '%s\n' "$$tmp_error")
+ifneq ($(_TCH_TMP_ERROR),)
+    $(error The toolchain checks cannot run: $(_TCH_TMP_ERROR))
+endif
 
 # Take no settings from the environment.
 $(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
@@ -244,12 +258,11 @@ override _TCH_FLAG_NAME = -$(subst -,-?,$(patsubst -%,%,$(firstword $(subst =, ,
 override _TCH_FLAG_IS_NAMED = grep -qE '(error|warning|note):.*[^[:alnum:]]$(call _TCH_FLAG_NAME,$(1))([^-[:alnum:]]|$$)'
 
 # Where a compile that probes for flags writes its output, used as
-# $(call _TCH_OUTPUT,flags), and the shell code that makes room for it first,
-# used as $(call _TCH_MAKE_ROOM,flags). Some write other files next to it. Some
-# shells clean up at a signal only if they trap it.
-override _TCH_CLEAN_UP := trap 'rm -rf "$$t"' EXIT; trap 'exit 1' HUP INT TERM;
+# $(call _TCH_OUTPUT,flags), and the shell code that makes sure that there is
+# room for it first, used as $(call _TCH_MAKE_ROOM,flags). Some write other
+# files next to it.
 override _TCH_OUTPUT = $(if $(filter $(_TCH_NOT_PROBED),$(1)),"$$t/out",/dev/null)
-override _TCH_MAKE_ROOM = $(_TCH_SH) $(if $(filter $(_TCH_NOT_PROBED),$(1)),t=$$(mktemp -d 2>&1) || { echo "$$t"; exit; }; $(_TCH_CLEAN_UP))
+override _TCH_MAKE_ROOM = $(_TCH_SH) $(if $(filter $(_TCH_NOT_PROBED),$(1)),test -n "$$t" || { echo "$$tmp_error"; exit; };)
 
 # Check if a driver supports a flag when compiling, used as
 # $(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag), and expanding to the flag if

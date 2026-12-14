@@ -81,8 +81,7 @@ override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_
 # takes an LTO object for a linker script, as gold does with those that no
 # plugin of its reads.
 override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
-    t=$$(mktemp -d 2>&1) || { printf 'TEST %s\n' "$$t"; exit; }; \
-    $(_TCH_CLEAN_UP) \
+    test -n "$$t" || { printf 'TEST %s\n' "$$tmp_error"; exit; }; \
     { \
     $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(_TCH_LINK),link.c,$(4)) -fno-lto $(addprefix -DTCH_PART_,$(TCH_DRIVERS)) -o "$$t/link.o") \
     $(foreach d,$(TCH_DRIVERS),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -fno-lto -DTCH_PART_$(d) -o "$$t/part_$(d).o") $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),asm.S,$(4)) -DTCH_PART_$(d) -o "$$t/asm_$(d).o")) \
