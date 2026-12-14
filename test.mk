@@ -29,7 +29,7 @@ override _TCH_TEST_NOT_WITH := \
     -e% \
     $(addsuffix %,$(call _TCH_LD_NAMES,section-start entry defsym require-defined orphan-handling)) \
     $(call _TCH_LD_NAMES,fatal-warnings) \
-    -Wl$(_TCH_COMMA)-e$(_TCH_COMMA)%
+    -Wl$(TCH_COMMA)-e$(TCH_COMMA)%
 
 # Flags without those, used as $(call _TCH_TEST_FLAGS,flags).
 override _TCH_TEST_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_TEST_NOT_WITH),$(call _TCH_WORDS,$(1)),))
@@ -96,11 +96,11 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     $(foreach v,$(2),out=$$(LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
     $(if $(3), \
         $(foreach d,$(3),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -DTCH_PART_$(d) -o "$$t/lto_$(d).o")) \
-        out=$$($(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/$(if $(filter $(d),$(3)),lto,part)_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" 2>&1 >/dev/null) || { \
+        out=$$($(call _TCH_TEST_LINK,$(1)) -Wl$(TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/$(if $(filter $(d),$(3)),lto,part)_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" 2>&1 >/dev/null) || { \
             why=$$($(_TCH_WHY_FAILED)); \
-            $(call _TCH_TEST_LINK,$(1)) -Wl$(_TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/part_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" >/dev/null 2>&1 && printf 'LTO %s\n' "$$why" || printf 'LINK %s\n' "$$why"; \
+            $(call _TCH_TEST_LINK,$(1)) -Wl$(TCH_COMMA)--no-undefined "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/part_$(d).o" "$$t/asm_$(d).o") -o "$$t/out" >/dev/null 2>&1 && printf 'LTO %s\n' "$$why" || printf 'LINK %s\n' "$$why"; \
             exit; };) \
-    echo PASS; } | sed -e "s|$$t/||g" -e 's/\(lto_[A-Z]*\.o\):[0-9][0-9]*:[0-9][0-9]*: .*/\1: no plugin reads this LTO object$(_TCH_COMMA) so it was read as a linker script/'),TEST the shell cannot run the commands))
+    echo PASS; } | sed -e "s|$$t/||g" -e 's/\(lto_[A-Z]*\.o\):[0-9][0-9]*:[0-9][0-9]*: .*/\1: no plugin reads this LTO object$(TCH_COMMA) so it was read as a linker script/'),TEST the shell cannot run the commands))
 
 # Check if the driver that links links the test program correctly with flags
 # added to its others, and the build's other commands take it, used as

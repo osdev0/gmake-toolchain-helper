@@ -55,7 +55,9 @@ override _TCH_LINK_COMMAND = $($(_TCH_LINK)) $(call _TCH_PROBE_FLAGS,$(call _TCH
 # stood.
 $(foreach v,$(foreach d,$(TCH_DRIVERS),$(_TCH_FLAGS_VAR_$(d))) LDFLAGS,$(eval override $(v) := $$($(v))))
 
-override _TCH_COMMA := ,
+# A comma, for the arguments of a macro that hold one, as make splits them at
+# commas.
+override TCH_COMMA := ,
 override _TCH_HASH := \#
 override _TCH_EMPTY :=
 override _TCH_SPACE := $(_TCH_EMPTY) $(_TCH_EMPTY)
@@ -128,25 +130,25 @@ override _TCH_LD_VALUES := \
     auxiliary \
     F \
     filter
-override _TCH_LD_NAMES = $(foreach f,$(1),-Wl$(_TCH_COMMA)-$(f) -Wl$(_TCH_COMMA)--$(f))
-override _TCH_LD_TAKES_VALUE := $(call _TCH_LD_NAMES,$(_TCH_LD_FILES) $(_TCH_LD_VALUES)) -Wl$(_TCH_COMMA)-l
+override _TCH_LD_NAMES = $(foreach f,$(1),-Wl$(TCH_COMMA)-$(f) -Wl$(TCH_COMMA)--$(f))
+override _TCH_LD_TAKES_VALUE := $(call _TCH_LD_NAMES,$(_TCH_LD_FILES) $(_TCH_LD_VALUES)) -Wl$(TCH_COMMA)-l
 
 # Flags as words that can be left out one by one, used as
 # $(call _TCH_WORDS,flags): each argument for the linker has a "-Wl," of its
 # own, and those flags are joined to the words that follow them. And words as
 # flags again, used as $(call _TCH_UNWORDS,words).
-override _TCH_WORDS = $(call _TCH_WORDS_LD,$(_TCH_SPACE),$(_TCH_COMMA)$(_TCH_COMMA),$(call _TCH_WORDS_LD,$(_TCH_SPACE)-Wl$(_TCH_COMMA),$(_TCH_COMMA),$(call _TCH_WORDS_VALUE,$(call _TCH_WORDS_SPLIT,$(call _TCH_WORDS_PASS_ON,$(strip $(1)))))))
-override _TCH_WORDS_PASS_ON = $(call _TCH_JOIN,$(sort $(filter $(_TCH_PASS_ON),$(1))),$(_TCH_SPACE),$(_TCH_COMMA),$(_TCH_SPACE)$(1))
-override _TCH_WORDS_SPLIT = $(filter-out -Wl,$(foreach f,$(1),$(if $(filter -Wl$(_TCH_COMMA)%,$(f)),$(subst $(_TCH_COMMA),$(_TCH_SPACE)-Wl$(_TCH_COMMA),$(f)),$(if $(findstring $(_TCH_COMMA),$(patsubst -Xlinker$(_TCH_COMMA)%,%,$(f))),$(f),$(patsubst -Xlinker$(_TCH_COMMA)%,-Wl$(_TCH_COMMA)%,$(f))))))
+override _TCH_WORDS = $(call _TCH_WORDS_LD,$(_TCH_SPACE),$(TCH_COMMA)$(TCH_COMMA),$(call _TCH_WORDS_LD,$(_TCH_SPACE)-Wl$(TCH_COMMA),$(TCH_COMMA),$(call _TCH_WORDS_VALUE,$(call _TCH_WORDS_SPLIT,$(call _TCH_WORDS_PASS_ON,$(strip $(1)))))))
+override _TCH_WORDS_PASS_ON = $(call _TCH_JOIN,$(sort $(filter $(_TCH_PASS_ON),$(1))),$(_TCH_SPACE),$(TCH_COMMA),$(_TCH_SPACE)$(1))
+override _TCH_WORDS_SPLIT = $(filter-out -Wl,$(foreach f,$(1),$(if $(filter -Wl$(TCH_COMMA)%,$(f)),$(subst $(TCH_COMMA),$(_TCH_SPACE)-Wl$(TCH_COMMA),$(f)),$(if $(findstring $(TCH_COMMA),$(patsubst -Xlinker$(TCH_COMMA)%,%,$(f))),$(f),$(patsubst -Xlinker$(TCH_COMMA)%,-Wl$(TCH_COMMA)%,$(f))))))
 override _TCH_WORDS_VALUE = $(strip $(call _TCH_JOIN,$(sort $(filter $(_TCH_TAKES_VALUE),$(1))),$(_TCH_SPACE),,$(_TCH_SPACE)$(1)))
 override _TCH_WORDS_LD = $(strip $(call _TCH_JOIN,$(sort $(filter $(_TCH_LD_TAKES_VALUE),$(3))),$(1),$(2),$(_TCH_SPACE)$(3)))
-override _TCH_UNWORDS = $(strip $(call _TCH_JOIN,$(_TCH_PASS_ON),$(_TCH_COMMA),$(_TCH_SPACE),$(_TCH_SPACE)$(foreach f,$(1),$(if $(filter -Wl$(_TCH_COMMA)-%,$(f)),$(subst $(_TCH_COMMA)$(_TCH_COMMA),$(_TCH_SPACE),$(f)),$(f)))))
+override _TCH_UNWORDS = $(strip $(call _TCH_JOIN,$(_TCH_PASS_ON),$(TCH_COMMA),$(_TCH_SPACE),$(_TCH_SPACE)$(foreach f,$(1),$(if $(filter -Wl$(TCH_COMMA)-%,$(f)),$(subst $(TCH_COMMA)$(TCH_COMMA),$(_TCH_SPACE),$(f)),$(f)))))
 
 # Words without those that match patterns, and without libraries and objects,
 # which may not be built yet, used as $(call _TCH_WITHOUT,patterns,words,kept),
 # but with those that match others. Those that leave a quote open, or may,
 # stay, as others are quoted along with them.
-override _TCH_INPUTS = $(filter-out -%,$(filter %.a %.o %.so,$(1))) $(filter-out -Wl$(_TCH_COMMA)-%,$(filter -Wl$(_TCH_COMMA)%.a -Wl$(_TCH_COMMA)%.o -Wl$(_TCH_COMMA)%.so,$(1)))
+override _TCH_INPUTS = $(filter-out -%,$(filter %.a %.o %.so,$(1))) $(filter-out -Wl$(TCH_COMMA)-%,$(filter -Wl$(TCH_COMMA)%.a -Wl$(TCH_COMMA)%.o -Wl$(TCH_COMMA)%.so,$(1)))
 override _TCH_OPENS = $(findstring \,$(1))$(filter %0 %2 %4 %6 %8,$(words $(subst ",x x,x$(1)x)) $(words $(subst ',x x,x$(1)x)))
 override _TCH_WITHOUT = $(filter-out $(foreach w,$(filter-out $(3),$(filter $(1),$(2))) $(call _TCH_INPUTS,$(2)),$(if $(call _TCH_OPENS,$(w)),,$(w))),$(2))
 
@@ -183,10 +185,10 @@ override _TCH_NOT_PROBED := \
     --verbose \
     -T% \
     -l% \
-    -Wl$(_TCH_COMMA)-l% \
-    -Wl$(_TCH_COMMA)-v \
+    -Wl$(TCH_COMMA)-l% \
+    -Wl$(TCH_COMMA)-v \
     $(addsuffix %,$(call _TCH_LD_NAMES,$(_TCH_LD_FILES) verbose time-trace save-temps))
-override _TCH_LD_WRITES := $(addsuffix $(_TCH_COMMA)$(_TCH_COMMA)%,$(call _TCH_LD_NAMES,Map dependency-file reproduce why-extract print-archive-stats print-symbol-order print-symbol-counts lto-obj-path))
+override _TCH_LD_WRITES := $(addsuffix $(TCH_COMMA)$(TCH_COMMA)%,$(call _TCH_LD_NAMES,Map dependency-file reproduce why-extract print-archive-stats print-symbol-order print-symbol-counts lto-obj-path))
 override _TCH_PROBE_FLAGS = $(call _TCH_UNWORDS,$(call _TCH_WITHOUT,$(_TCH_NOT_PROBED),$(call _TCH_WORDS,$(1)),$(_TCH_LD_WRITES)))
 
 # The flag that prints the commands the compiler would run, kept in a variable,
@@ -303,7 +305,7 @@ override _TCH_LINK_BREAKS_IF = $(if $(1),$(call _TCH_DIFFER,$(1),$(call _TCH_LIN
 # $(call TCH_LINKER_HAS_FLAG,flag), and expanding to the flag passed on through
 # the driver if it does, or else to nothing. Its help is searched, as older GNU
 # ld take unknown flags for different ones (-no-pie for -n -o -pie).
-override TCH_LINKER_HAS_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) ! LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,--help 2>/dev/null | grep -qE '(^|[[:space:]])-?$(1)([[:space:],=[]|$$)'; echo $$?)),-Wl$(_TCH_COMMA)$(1))
+override TCH_LINKER_HAS_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) ! LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,--help 2>/dev/null | grep -qE '(^|[[:space:]])-?$(1)([[:space:],=[]|$$)'; echo $$?)),-Wl$(TCH_COMMA)$(1))
 
 # Check if the linker supports a -z keyword, used as
 # $(call TCH_LINKER_HAS_Z_FLAG,keyword), and expanding to the keyword passed on
@@ -311,7 +313,7 @@ override TCH_LINKER_HAS_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) ! LC_ALL=C $(_
 # lists no keywords in its help and newer GNU ld stop at --version before
 # warning of unknown ones. Any mention counts, as gold does not call it an
 # error.
-override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,-z,$(1) -o /dev/null 2>&1 >/dev/null | grep -qE '[^-[:alnum:]]$(1)([^-[:alnum:]]|$$)'; echo $$?)),-Wl$(_TCH_COMMA)-z$(_TCH_COMMA)$(1))
+override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_TCH_LINK_COMMAND) -Wl,-z,$(1) -o /dev/null 2>&1 >/dev/null | grep -qE '[^-[:alnum:]]$(1)([^-[:alnum:]]|$$)'; echo $$?)),-Wl$(TCH_COMMA)-z$(TCH_COMMA)$(1))
 
 # Shell code printing why a command whose diagnostics are in "out" failed: the
 # first line that is neither a warning or a note nor says where a diagnostic

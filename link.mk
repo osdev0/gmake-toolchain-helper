@@ -28,11 +28,11 @@ override _TCH_TEST_ERROR := $(call _TCH_TEST,,$(_TCH_TEST_TOOLS),$(_TCH_LTO_DRIV
 # program then links, but goes wrong otherwise, that is what is said.
 override _TCH_TEST_UNRELAXED = $(if $(strip $(foreach d,$(TCH_DRIVERS),$(if $($(1)$(d)),,$(d)))),COMPILE,$(call _TCH_TEST,$($(1)$(_TCH_LINK)),$(_TCH_TEST_TOOLS),$(_TCH_LTO_DRIVERS),$(1)))
 ifneq ($(filter WRONG LINK LTO,$(firstword $(_TCH_TEST_ERROR))),)
-    $(foreach d,$(TCH_DRIVERS),$(eval override _TCH_NO_RELAX_$(d) := $(or $(call _TCH_TEST_ASSEMBLES,$(d),-Wa$(_TCH_COMMA)-mno-relax),$(if $(call TCH_DRIVER_HAS_COMPILE_FLAG,$(d),-mno-relax),$(call _TCH_TEST_ASSEMBLES,$(d),-mno-relax)))))
+    $(foreach d,$(TCH_DRIVERS),$(eval override _TCH_NO_RELAX_$(d) := $(or $(call _TCH_TEST_ASSEMBLES,$(d),-Wa$(TCH_COMMA)-mno-relax),$(if $(call TCH_DRIVER_HAS_COMPILE_FLAG,$(d),-mno-relax),$(call _TCH_TEST_ASSEMBLES,$(d),-mno-relax)))))
     override _TCH_NO_RELAX := _TCH_NO_RELAX_
     override _TCH_UNRELAXED_ERROR := $(call _TCH_TEST_UNRELAXED,_TCH_NO_RELAX_)
     ifneq ($(filter COMPILE LINK,$(firstword $(_TCH_UNRELAXED_ERROR))),)
-        $(foreach d,$(TCH_DRIVERS),$(eval override _TCH_NO_RELAX_BOTH_$(d) := $(if $(call TCH_DRIVER_HAS_COMPILE_FLAG,$(d),-mno-relax),$(call _TCH_TEST_ASSEMBLES,$(d),-mno-relax -Wa$(_TCH_COMMA)-mno-relax))))
+        $(foreach d,$(TCH_DRIVERS),$(eval override _TCH_NO_RELAX_BOTH_$(d) := $(if $(call TCH_DRIVER_HAS_COMPILE_FLAG,$(d),-mno-relax),$(call _TCH_TEST_ASSEMBLES,$(d),-mno-relax -Wa$(TCH_COMMA)-mno-relax))))
         ifneq ($(filter-out $(foreach d,$(TCH_DRIVERS),$(_TCH_NO_RELAX_$(d))),$(foreach d,$(TCH_DRIVERS),$(_TCH_NO_RELAX_BOTH_$(d)))),)
             override _TCH_NO_RELAX := _TCH_NO_RELAX_BOTH_
             override _TCH_UNRELAXED_ERROR := $(call _TCH_TEST_UNRELAXED,_TCH_NO_RELAX_BOTH_)
