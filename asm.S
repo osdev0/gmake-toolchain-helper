@@ -2,7 +2,8 @@
    in link.c that each driver assembles, as TCH_PART_CC or TCH_PART_CXX says,
    as some compilers leave alignment to linker relaxation where they assemble
    but not where they compile. Under LLD, which may assert before it has
-   relaxed, what link.lds asks about is data. */
+   relaxed, what link.lds asks about is data, and where the code ends up is
+   read from the map of the link. */
 #ifdef TCH_PART_CC
 #   define TCH_ASM tch_asm_c
 #   define TCH_ALIGNED tch_aligned_c
@@ -19,6 +20,8 @@ TCH_ASM:
 #ifndef TCH_LLD
     .globl TCH_ALIGNED
 TCH_ALIGNED:
+#else
+tch_asm_aligned:
 #endif
     nop
 

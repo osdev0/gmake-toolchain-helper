@@ -68,6 +68,12 @@ override _TCH_TEST_SIZE := "$$t/in"
 override _TCH_TEST_STRIP := "$$t/out"
 override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_TOOLS))
 
+# The awk program reading the map that LLD writes of the test program, where
+# its functions that are aligned to 64 bytes end up, which link.lds cannot
+# assert under LLD, and succeeding if any is misaligned, as LLD 9 leaves them
+# where it does not relax code that the compiler left to it to align.
+override _TCH_TEST_MISALIGNED := $$NF ~ /^tch_(function_[123]|pair_[12]|asm_aligned)$$/ { a = "0" tolower($$1); h = "0123456789abcdef"; if ((index(h, substr(a, length(a) - 1, 1)) - 1) % 4 || index(h, substr(a, length(a), 1)) != 1) bad = 1 } END { exit !bad }
+
 # Link the test program, of the part in link.c, which the driver that links
 # compiles, and those in part.c and asm.S, which each driver builds, with flags
 # added to the others, and with the flags in the variable that a prefix and the
@@ -81,24 +87,26 @@ override _TCH_TEST_TOOLS = $(filter NM OBJCOPY OBJDUMP READELF SIZE STRIP,$(TCH_
 # why, or else to nothing. The assertions in its linker script fail the link
 # where it goes wrong, but for relocations that the linker does not know, which
 # some only mention, so take any mention for one, as well as a link that writes
-# nothing. It is compiled without LTO, but linked with the flags for it. The
-# parts in part.c are called by the rest, which no undefined symbol may be left
-# in, so that the link fails where the linker leaves out what LTO compiles. The
-# reason given leaves out the temporary directory, and says so where the linker
-# takes an LTO object for a linker script, as gold does with those that no
-# plugin of its reads.
+# nothing, and for where functions end up under LLD, which its map tells. It is
+# compiled without LTO, but linked with the flags for it. The parts in part.c
+# are called by the rest, which no undefined symbol may be left in, so that the
+# link fails where the linker leaves out what LTO compiles. The reason given
+# leaves out the temporary directory, and says so where the linker takes an LTO
+# object for a linker script, as gold does with those that no plugin of its
+# reads.
 override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     test -n "$$t" || { printf 'TEST %s\n' "$$tmp_error"; exit; }; \
     { \
     $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(_TCH_LINK),link.c,$(4)) -fno-lto $(addprefix -DTCH_PART_,$(TCH_DRIVERS)) -o "$$t/link.o") \
     $(foreach d,$(TCH_DRIVERS),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -fno-lto -DTCH_PART_$(d) -o "$$t/part_$(d).o") $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),asm.S,$(4)) -DTCH_PART_$(d) -o "$$t/asm_$(d).o")) \
-    out=$$($(call _TCH_TEST_LINK,$(1)) "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/part_$(d).o" "$$t/asm_$(d).o") -o "$$t/in" 2>&1 >/dev/null) || { \
+    out=$$($(call _TCH_TEST_LINK,$(1)) "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/part_$(d).o" "$$t/asm_$(d).o") $(if $(_TCH_LLD_VERSION),-Xlinker -Map -Xlinker "$$t/map") -o "$$t/in" 2>&1 >/dev/null) || { \
         why=$$($(_TCH_WHY_FAILED)); \
         printf '%s\n' "$$out" | grep -E 'it (ignores KEEP|misaligns functions or data|sets symbols where)' | head -n 1 | sed 's/^/WRONG /' | grep . || printf 'LINK %s\n' "$$why"; \
         exit; }; \
     out=$$(printf '%s\n' "$$out" | grep -E '(^|[[:space:]])relocation' | head -n 1); \
     test -z "$$out" || { printf 'WRONG %s\n' "$$out"; exit; }; \
     test -s "$$t/in" || { echo 'WRONG it writes nothing'; exit; }; \
+    $(if $(_TCH_LLD_VERSION),! awk '$(_TCH_TEST_MISALIGNED)' "$$t/map" || { echo 'WRONG it misaligns functions or data'; exit; };) \
     $(foreach v,$(2),out=$$($(if $(filter STRIP,$(v)),cp "$$t/in" "$$t/out" &&) LC_ALL=C $($(v)) $(_TCH_TEST_$(v)) 2>&1 >/dev/null) || { s=$$?; test $$s = 126 || test $$s = 127 || (exit $$s) || { out=$$($(_TCH_WHY_FAILED)); printf '%s %s\n' $(v) "$$out"; exit; }; };) \
     $(if $(3), \
         $(foreach d,$(3),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -DTCH_PART_$(d) -o "$$t/lto_$(d).o")) \

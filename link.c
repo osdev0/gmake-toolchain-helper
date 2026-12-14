@@ -11,7 +11,8 @@ int tch_pad_3(int value);
 
 /* The linker script asks where tch_aligned_1 and the others end up: they are
    functions, but data for LLD, which may assert before it has relaxed, which
-   moves functions. */
+   moves functions, so where the functions end up is read from the map of the
+   link instead. */
 #ifdef TCH_LLD
 int tch_function_1(int value);
 int tch_function_2(int value);
