@@ -1,10 +1,10 @@
 # gmake-toolchain-helper
 
-GNU make helpers for builds that compile and link a freestanding ELF target
-with GCC or Clang, in C, C++, or both. They stop the build where the
-toolchain is not one that it works with, or would build it wrongly without
-failing, set Clang up for the target, probe the toolchain for flags, and
-rebuild what a change to the toolchain or the flags affects.
+GNU make helpers for builds that compile and link programs with GCC or Clang,
+in C, C++, or both, hosted or freestanding, native or cross. They stop the
+build where the toolchain is not one that it works with, or would build it
+wrongly without failing, set Clang up for the target, probe the toolchain for
+flags, and rebuild what a change to the toolchain or the flags affects.
 
 ## Using it
 
@@ -36,6 +36,7 @@ override TCH_ARCH := x86_64
 override TCH_TARGET_MACRO := __x86_64__
 override TCH_FORMAT := ELF
 override TCH_CLANG_TARGET := x86_64-unknown-none-elf
+override TCH_CLANG_LD := lld
 include gmake-toolchain-helper/init.mk
 
 override CFLAGS += \
@@ -86,6 +87,9 @@ Before including `init.mk`:
   them, or else `CC`, with `LDFLAGS`.
 - `TCH_CLANG_TARGET`: the target triple to give Clang (e.g.
   `x86_64-unknown-none-elf`), by default its own.
+- `TCH_CLANG_LD`: the linker for Clang to link with where the user picks none,
+  as `-fuse-ld` takes it (e.g. `lld`), which a cross build needs, as Clang's
+  own default runs the system's linker. By default, Clang's own.
 
 Before including `check.mk`:
 
@@ -127,9 +131,10 @@ Before including `records.mk`:
 
 ## Results
 
-The drivers have to be GCC or Clang. `check.mk` has Clang link with LLD unless
-the user picks another linker, adding what that takes to `LDFLAGS`. The linker
-has to be GNU ld, gold, or LLD where it links ELF objects. Where
+The drivers have to be GCC or Clang. `check.mk` has Clang link with the linker
+that `TCH_CLANG_LD` names unless the user picks another, adding what that takes
+to `LDFLAGS`. The linker has to be GNU ld, gold, or LLD where it links ELF
+objects. Where
 Clang leaves the code model that its flags give out of its LTO objects, as
 before version 8, or the ABI, that they give or else its default, as some do
 for LoongArch and RISC-V, `check.mk` adds what gives it to LTO to `LDFLAGS` as

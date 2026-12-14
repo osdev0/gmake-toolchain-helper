@@ -10,12 +10,13 @@ $(foreach _TCH_D,$(TCH_DRIVERS),$(eval include $(_TCH_DIR)driver.mk))
 $(foreach _TCH_T,$(TCH_TOOLS),$(eval include $(_TCH_DIR)tool.mk))
 
 # The flag that picks the linker, which is --ld-path, of Clang's, over any
-# -fuse-ld. Have Clang link with LLD if there is none.
+# -fuse-ld. Have Clang link with the linker that the build names, if there is
+# none.
 override _TCH_LD_FLAGS := $(filter -fuse-ld=% --ld-path=%,$(_TCH_LINK_COMMAND))
 override _TCH_PICKS_LD := $(lastword $(or $(filter --ld-path=%,$(_TCH_LD_FLAGS)),$(_TCH_LD_FLAGS)))
 override _TCH_DEFAULT_LD :=
-ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG)$(_TCH_PICKS_LD),1)
-    override _TCH_DEFAULT_LD := -fuse-ld=lld
+ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG)$(_TCH_PICKS_LD)$(if $(TCH_CLANG_LD),1),11)
+    override _TCH_DEFAULT_LD := -fuse-ld=$(TCH_CLANG_LD)
     override LDFLAGS := \
         $(_TCH_DEFAULT_LD) \
         $(LDFLAGS)
