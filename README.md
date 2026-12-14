@@ -123,7 +123,9 @@ Before including `records.mk`:
 `check.mk` has Clang link with LLD unless the user picks another linker, adding
 what that takes to `LDFLAGS`. The linker has to be GNU ld, gold, or LLD. Where
 Clang leaves the code model that its flags give out of its LTO objects, as
-before version 8, `check.mk` adds what gives it to LTO to `LDFLAGS` as well.
+before version 8, or the ABI, that they give or else its default, as some do
+for LoongArch and RISC-V, `check.mk` adds what gives it to LTO to `LDFLAGS` as
+well, with the extension that the ABI passes floating-point values in.
 It refuses LTO with Clang 6 through gold before 2.27 where that code model is
 not the small one, as the linker plugin of Clang 6 leaves it out, and such a
 gold links what then does not fit wrongly without failing.
