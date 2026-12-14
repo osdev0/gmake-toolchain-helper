@@ -46,17 +46,6 @@ ifneq ($(filter WRONG LINK LTO,$(firstword $(_TCH_TEST_ERROR))),)
     endif
 endif
 
-override _TCH_T := $(firstword $(_TCH_TEST_ERROR))
-override _TCH_TEST_ERROR := $(wordlist 2,$(words $(_TCH_TEST_ERROR)),$(_TCH_TEST_ERROR))
-ifeq ($(_TCH_T),TEST)
-    $(error The toolchain checks cannot run: $(_TCH_TEST_ERROR))
-endif
-ifeq ($(_TCH_T),WRONG)
-    $(error The linker links a test program wrongly: $(_TCH_TEST_ERROR))
-endif
-ifeq ($(_TCH_T),LTO)
-    $(error LTO does not work with this compiler and linker: $(_TCH_TEST_ERROR))
-endif
-ifneq ($(filter $(_TCH_T),$(_TCH_TEST_TOOLS)),)
-    $(error The $(_TCH_T) command $($(_TCH_T)) does not take what the linker links: $(_TCH_TEST_ERROR))
+ifneq ($(filter-out COMPILE LINK,$(firstword $(_TCH_TEST_ERROR))),)
+    $(error $(call _TCH_TEST_MESSAGE,$(_TCH_TEST_ERROR)))
 endif

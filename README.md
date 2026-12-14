@@ -182,6 +182,9 @@ sets, as make splits the arguments at commas (e.g.
   driver compiles with them, and without LTO and when assembling as above, for
   flags that compilers do not always name when they reject them (e.g.
   `-march=rv64imac_zicsr_zifencei`).
+- `$(call TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG,driver,flags)` expands to the
+  first of the flags, each a spelling of the same, that the driver supports
+  when compiling, as above (e.g. of `-mcmodel=medlow -mcmodel=small`).
 - `$(call TCH_DRIVER_HAS_LINK_FLAG,flag)` expands to the flag if the driver
   that links supports it when linking.
 - `$(call TCH_LINKER_HAS_FLAG,flag)` expands to `-Wl,flag` if the linker
@@ -193,6 +196,14 @@ sets, as make splits the arguments at commas (e.g.
   commands take it, for flags that change what is linked (e.g.
   `-Wl,--pack-dyn-relocs=relr`). The test program is an ELF one, so it expands
   to nothing for builds of other formats.
+- `$(call TCH_PACK_RELATIVE_RELOCS)` expands to the flags that pack relative
+  relocations, as RELR tables take a fraction of the room, where the linker
+  can, and the test program then still links correctly and is taken by the
+  build's other commands, as older ones do not know RELR, for ELF builds. For a
+  program that links a shared library, it expands to nothing where the program
+  would then not load, as with LLD before 15, which packs them without the
+  version that glibc 2.36 and later require, or where the program requires
+  that version of a glibc that does not define it, as GNU ld 2.38 has it do.
 - `$(call TCH_DRIVER_COMPILES_SOURCE,driver,source)` expands to 1 if the driver
   compiles the source, given as its text, with its flags, for checks of the
   build's own, such as that `-malign-double` aligns 64-bit types to 8 bytes,
@@ -202,6 +213,21 @@ sets, as make splits the arguments at commas (e.g.
   hexadecimal (e.g. `0x00000041`), for checks of the build's own, such as
   that Clang records the soft float ABI that `-mabi=lp64s` asks for, as Clang
   16 does not.
+- `$(call TCH_TEST_LINK_SCRIPT,script,sources,pattern)` compiles sources of the
+  build's own with the driver that links and its flags, as the test program
+  is, links them with a linker script of the build's own, and expands to what
+  goes wrong, as an error to stop the build with, or else to nothing. The
+  pattern is an extended regular expression for what the assertions of the
+  script say, which tells a link that goes wrong from one that fails.
+- `$(call TCH_TEST_LINK_WITH,driver,flags)`, after `link.mk`, checks the test
+  program as `link.mk` does with the flags in place of the driver's own, for
+  what the build compiles with those, and expands to what goes wrong, as an
+  error to stop the build with, or else to nothing, as for builds of other
+  formats than ELF.
+- `$(call TCH_PATH_CHARACTER,path,characters)` expands to the first of the
+  characters that the path holds, for a build to refuse paths that it cannot
+  take. The characters are words, a comma spelt `$(TCH_COMMA)`, a `#` `\#`,
+  and a `$` `$$`, and `space` and `tab` stand for those.
 - `$(call TCH_COMPILE,driver,flags)` expands to a shell command that compiles a
   trivial source with the driver, its flags, and those given (e.g. `-S -o -`),
   printing no diagnostics.

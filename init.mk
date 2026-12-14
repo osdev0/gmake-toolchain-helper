@@ -75,6 +75,7 @@ override TCH_COMMA := ,
 override _TCH_HASH := \#
 override _TCH_EMPTY :=
 override _TCH_SPACE := $(_TCH_EMPTY) $(_TCH_EMPTY)
+override _TCH_TAB := $(_TCH_EMPTY)	$(_TCH_EMPTY)
 
 # A word in capitals, used as $(call _TCH_UPPER,word).
 override _TCH_UPPER = $(shell printf '%s\n' '$(1)' | tr a-z A-Z)
@@ -320,6 +321,19 @@ override _TCH_OBJECT_FORMAT = $(shell $(_TCH_SH) test -n "$$t" || exit; $(call T
 # recorded. It is compiled without LTO, which would write bitcode instead, and
 # od is given -v, as it may otherwise write "*" for a line like the one before.
 override TCH_DRIVER_ELF_FLAGS = $(shell $(_TCH_SH) test -n "$$t" || exit; $(call TCH_COMPILE,$(1),-fno-lto -c -o "$$t/out") && od -v -A n -t x1 -N 52 "$$t/out" | awk '{ for (i = 1; i <= NF; i++) b[n++] = $$i } END { if (n < 52 || b[0] != "7f" || b[1] != "45") exit; o = b[4] == "01" ? 36 : 48; if (b[5] == "02") print "0x" b[o] b[o + 1] b[o + 2] b[o + 3]; else print "0x" b[o + 3] b[o + 2] b[o + 1] b[o] }')
+
+# The first of flags, each a spelling of the same, that a driver supports when
+# compiling, as TCH_DRIVER_HAS_COMPILE_FLAG says, used as
+# $(call TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG,driver,flags), or else nothing
+# (e.g. of -mcmodel=medlow -mcmodel=small, as older Clangs spell the first).
+override TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG = $(if $(2),$(or $(call TCH_DRIVER_HAS_COMPILE_FLAG,$(1),$(firstword $(2))),$(call TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG,$(1),$(wordlist 2,$(words $(2)),$(2)))))
+
+# The first of characters that a path holds, used as
+# $(call TCH_PATH_CHARACTER,path,characters), or else nothing, for a build to
+# refuse paths that it cannot take. The characters are words, a comma spelt
+# $(TCH_COMMA), a "#" "\#", and a "$" "$$", and the words space and tab stand
+# for those.
+override TCH_PATH_CHARACTER = $(firstword $(foreach c,$(2),$(if $(findstring $(if $(filter space,$(c)),$(_TCH_SPACE),$(if $(filter tab,$(c)),$(_TCH_TAB),$(c))),$(1)),$(c))))
 
 # Check if a driver compiles with flags added to its others, used as
 # $(call TCH_DRIVER_COMPILES_WITH,driver,flags), and expanding to the flags if
