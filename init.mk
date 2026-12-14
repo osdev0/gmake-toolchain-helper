@@ -317,7 +317,7 @@ override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_
 # first line that is neither a warning or a note nor says where a diagnostic
 # is, as the heading of the assembler's messages does, past the banner and
 # linker command line that collect2 prints for --version.
-override _TCH_WHY_FAILED := s=$$?; printf '%s\n' "$$out" | awk '/^collect2 version /{getline;next} NF==0||/(warning|note):|^[ \t]|^In file included from |: ([Ii]n|At) .*:$$|: Assembler messages:$$/{next} {print;exit}' | grep . || echo "it exited with status $$s"
+override _TCH_WHY_FAILED := s=$$?; printf '%s\n' "$$out" | awk '/^collect2 version /{getline;next} NF==0||/(warning|note):|^[ \t]|^In file included from |: ([Ii]n|At) .*:$$|(^|: )Assembler messages:$$/{next} {print;exit}' | grep . || echo "it exited with status $$s"
 
 # Why a driver cannot compile with flags, and others to probe it for, a source,
 # or the helper's if that is empty, used as
