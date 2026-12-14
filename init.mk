@@ -24,6 +24,7 @@ override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipef
 # Take no settings from the environment.
 $(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD $(filter TCH_MIN_GNU_% TCH_MIN_LLVM_%,$(.VARIABLES)) TCH_RECORDS,$(if $(filter environment,$(origin $(v))),$(eval override $(v) :=)))
 
+# Set those that the build leaves unset, as make warns of undefined variables.
 $(foreach v,TCH_TARGET_MACRO TCH_TARGET_FLAGS TCH_ARCH TCH_CROSS_HINT TCH_CLANG_TARGET TCH_TOOLS TCH_MIN_GCC TCH_MIN_CLANG TCH_MIN_DRIVER_GNU_AS TCH_MIN_DRIVER_LD_BFD TCH_MIN_DRIVER_LD_GOLD TCH_MIN_DRIVER_LD_LLD TCH_MIN_LD_BFD TCH_MIN_LD_GOLD TCH_MIN_LD_LLD,$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
 
 ifneq ($(filter undefined environment,$(origin TCH_DRIVERS)),)

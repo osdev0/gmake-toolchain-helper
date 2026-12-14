@@ -88,7 +88,7 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
     $(foreach d,$(TCH_DRIVERS),$(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),part.c,$(4)) -fno-lto -DTCH_PART_$(d) -o "$$t/part_$(d).o") $(call _TCH_TEST_RUN,COMPILE,$(call _TCH_TEST_COMPILE,$(d),asm.S,$(4)) -DTCH_PART_$(d) -o "$$t/asm_$(d).o")) \
     out=$$($(call _TCH_TEST_LINK,$(1)) "$$t/link.o" $(foreach d,$(TCH_DRIVERS),"$$t/part_$(d).o" "$$t/asm_$(d).o") -o "$$t/in" 2>&1 >/dev/null) || { \
         why=$$($(_TCH_WHY_FAILED)); \
-        printf '%s\n' "$$out" | grep -E 'it (ignores KEEP|misaligns functions or data)' | head -n 1 | sed 's/^/WRONG /' | grep . || printf 'LINK %s\n' "$$why"; \
+        printf '%s\n' "$$out" | grep -E 'it (ignores KEEP|misaligns functions or data|sets symbols where)' | head -n 1 | sed 's/^/WRONG /' | grep . || printf 'LINK %s\n' "$$why"; \
         exit; }; \
     out=$$(printf '%s\n' "$$out" | grep -E '(^|[[:space:]])relocation' | head -n 1); \
     test -z "$$out" || { printf 'WRONG %s\n' "$$out"; exit; }; \

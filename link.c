@@ -46,6 +46,11 @@ __attribute__((__aligned__(64))) const char tch_aligned_cxx[] = { 1 };
 extern const int tch_kept;
 __attribute__((__used__, __section__(".tch_keep"))) const int tch_kept = 1;
 
+/* The linker script sets a symbol to where this goes, but for the padding that
+   aligns it, past a list of sections that gold 2.26 sets it after. */
+extern const int tch_marked;
+__attribute__((__used__, __section__(".tch_marked"))) const int tch_marked = 2;
+
 extern int tch_data;
 int tch_data = 5;
 

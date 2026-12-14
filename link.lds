@@ -22,6 +22,8 @@ SECTIONS
 
     .rodata : {
         *(.rodata .rodata.*)
+        tch_mark = .;
+        KEEP(*(.tch_marked))
     } :rodata
 
     .tch_keep : {
@@ -73,6 +75,8 @@ SECTIONS
 }
 
 ASSERT(tch_keep_end - tch_keep_start == 4, "it ignores KEEP")
+ASSERT((tch_marked >= tch_mark) * (tch_marked - tch_mark < 4),
+       "it sets symbols where the script does not")
 ASSERT((tch_aligned_1 & 63) == 0, "it misaligns functions or data")
 ASSERT((tch_aligned_2 & 63) == 0, "it misaligns functions or data")
 ASSERT((tch_aligned_3 & 63) == 0, "it misaligns functions or data")
