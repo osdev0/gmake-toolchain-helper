@@ -167,6 +167,15 @@ sets, as make splits the arguments at commas (e.g.
   links links a test program correctly with them, and the build's other
   commands take it, for flags that change what is linked (e.g.
   `-Wl,--pack-dyn-relocs=relr`).
+- `$(call TCH_DRIVER_COMPILES_SOURCE,driver,source)` expands to 1 if the driver
+  compiles the source, given as its text, with its flags, for checks of the
+  build's own, such as that `-malign-double` aligns 64-bit types to 8 bytes,
+  as Clang before 9 takes it and ignores it. A `#` in it is spelt `\#`.
+- `$(call TCH_DRIVER_ELF_FLAGS,driver)` expands to the flags in the ELF header
+  of an object that the driver compiles with its flags, without LTO, in
+  hexadecimal (e.g. `0x00000041`), for checks of the build's own, such as
+  that Clang records the soft float ABI that `-mabi=lp64s` asks for, as Clang
+  16 does not.
 - `$(call TCH_COMPILE,driver,flags)` expands to a shell command that compiles a
   trivial source with the driver, its flags, and those given (e.g. `-S -o -`),
   printing no diagnostics.
@@ -186,5 +195,5 @@ goal as it is, and without the other files.
 
 ## Requirements
 
-GNU make 3.81 or later, a POSIX shell and utilities, such as `awk`, `grep`, and
-`sed`, with `mktemp`, and GCC or Clang, with GNU ld, gold, or LLD.
+GNU make 3.81 or later, a POSIX shell and utilities, such as `awk`, `grep`,
+`od`, and `sed`, with `mktemp`, and GCC or Clang, with GNU ld, gold, or LLD.

@@ -12,7 +12,7 @@ override _TCH_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 
 # Check for the utilities that the checks run, as some would otherwise pass
 # anything.
-override _TCH_MISSING := $(shell for u in awk grep head mktemp sed tail; do command -v $$u >/dev/null 2>&1 || echo $$u; done)
+override _TCH_MISSING := $(shell for u in awk grep head mktemp od sed tail; do command -v $$u >/dev/null 2>&1 || echo $$u; done)
 ifneq ($(_TCH_MISSING),)
     $(error The toolchain checks need $(_TCH_MISSING), which cannot be found)
 endif
@@ -294,6 +294,20 @@ override _TCH_BREAKS_IF = $(if $(1),$(call _TCH_DIFFER,$(1),$(call _TCH_COMPILE_
 # $(call TCH_COMPILE_SOURCE,driver,flags,source).
 override TCH_COMPILE = $(call TCH_COMPILE_SOURCE,$(1),$(2),)
 override TCH_COMPILE_SOURCE = $(call _TCH_RUN,$(1),$(call _TCH_FLAGS,$(1)),$(3),$(2)) -w 2>/dev/null
+
+# Check if a driver compiles a source given as its text with its flags, used as
+# $(call TCH_DRIVER_COMPILES_SOURCE,driver,source), and expanding to 1 if so,
+# or else to nothing, for checks of the build's own, such as of what a flag
+# does that some compilers take and ignore. A "#" in it is spelt "\#".
+override TCH_DRIVER_COMPILES_SOURCE = $(filter 1,$(shell $(_TCH_SH) printf '%s\n' '$(subst ','\'',$(2))' | $(call TCH_COMPILE_SOURCE,$(1),-c -o /dev/null,-) && echo 1))
+
+# The flags in the ELF header of an object that a driver compiles from an empty
+# source with its flags, used as $(call TCH_DRIVER_ELF_FLAGS,driver), and
+# expanding to them in hexadecimal (e.g. 0x00000041), or to nothing where it
+# makes no ELF object, for checks of the build's own, such as of which ABI is
+# recorded. It is compiled without LTO, which would write bitcode instead, and
+# od is given -v, as it may otherwise write "*" for a line like the one before.
+override TCH_DRIVER_ELF_FLAGS = $(shell $(_TCH_SH) test -n "$$t" || exit; $(call TCH_COMPILE,$(1),-fno-lto -c -o "$$t/out") && od -v -A n -t x1 -N 52 "$$t/out" | awk '{ for (i = 1; i <= NF; i++) b[n++] = $$i } END { if (n < 52 || b[0] != "7f" || b[1] != "45") exit; o = b[4] == "01" ? 36 : 48; if (b[5] == "02") print "0x" b[o] b[o + 1] b[o + 2] b[o + 3]; else print "0x" b[o + 3] b[o + 2] b[o + 1] b[o] }')
 
 # Check if a driver compiles with flags added to its others, used as
 # $(call TCH_DRIVER_COMPILES_WITH,driver,flags), and expanding to the flags if
