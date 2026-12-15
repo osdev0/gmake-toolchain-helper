@@ -11,8 +11,8 @@ override _TCH_LTO_GIVE = $(if $(_TCH_LLD_VERSION),$(if $(_TCH_LD_VAR),-mllvm=$(1
 override _TCH_LTO_ADD = $(if $(filter-out $(_TCH_LDFLAGS),$(1)),$(eval override $(_TCH_LDFLAGS_VAR) += $(1))$(eval override _TCH_LTO_LDFLAGS += $(1)))
 unexport _TCH_LTO_GIVE _TCH_LTO_ADD
 
-# $(call _TCH_LTO_LACKS,name) is 1 if Clang leaves what the IR names so out of
-# LTO objects.
+# $(call _TCH_LTO_LACKS,name) is 1 if the IR that Clang writes for LTO lacks a
+# name, such as "Code Model".
 override _TCH_LTO_LACKS = $(filter 1,$(shell $(_TCH_SH) $(call _TCH_COMPILE,$(_TCH_D),-S -emit-llvm -o -,) | awk '/^; ModuleID/{m=1} /"$(1)"/{c=1} END{print m && !c}'))
 unexport _TCH_LTO_LACKS
 
@@ -46,9 +46,9 @@ ifeq ($(_TCH_IS_CLANG_$(_TCH_D)),yes)
     endif
 
     # Some Clangs leave the ABI out likewise, and no linker mixes what LTO then
-    # compiles with the rest. LLVM 9, which does, also ignores the features of
-    # the target that the IR gives, and compiles for none, dividing, for one,
-    # by calls to a runtime, so LTO is given those too.
+    # compiles with the rest. LLVM 9, one of them, also ignores the features of
+    # the target that the IR gives, compiling for none (e.g. dividing through
+    # calls to a runtime), so LTO is given those too.
     ifneq ($(filter target-abi=%,$(_TCH_D_GIVEN)),)
         ifneq ($(call _TCH_LTO_LACKS,target-abi),)
             $(foreach o,$(filter target-abi=% mattr=%,$(_TCH_D_GIVEN)),$(call _TCH_LTO_ADD,$(call _TCH_LTO_GIVE,-$(o))))

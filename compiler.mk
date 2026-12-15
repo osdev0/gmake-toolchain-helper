@@ -18,7 +18,8 @@ override _TCH_KIND_$(_TCH_D) := $(if $(filter yes,$(_TCH_IS_CLANG_$(_TCH_D))),CL
 # Records of the compiler hold this, so that one replaced counts as changed.
 override _TCH_ID_$(_TCH_VAR_$(_TCH_D)) := $(shell LC_ALL=C $(call _TCH_CC,$(_TCH_D)) --version 2>/dev/null </dev/null | head -n 1)
 
-# The version is taken without the flags, which the compiler may be too old for.
+# The version is taken without the flags, which the compiler may be too old
+# for.
 override _TCH_D_WHY := $(shell $(_TCH_SH) out=$$(LC_ALL=C $(call _TCH_CC,$(_TCH_D)) -dM -E -x $(_TCH_LANG_$(_TCH_D)) /dev/null 2>&1 >/dev/null </dev/null) || { $(_TCH_WHY_FAILED); })
 ifneq ($(_TCH_D_WHY),)
     $(error $(_TCH_COMMAND_$(_TCH_D)) does not work: $(_TCH_D_WHY))

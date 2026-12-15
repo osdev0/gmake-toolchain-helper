@@ -265,7 +265,7 @@ override _TCH_IS_OLDER = $(if $(1),$(if $(2),$(shell awk 'BEGIN{split("$(1)",a,"
 
 # $(call _TCH_FLOOR,is,kind,version,minimum,what) stops where a minimum given
 # for a kind of tool, or its base, refuses its version, saying what it is,
-# such as "cc is GCC 4.7", and what needs it. A minimum of none refuses it
+# such as "cc is GCC 4.7", and what needs it. A minimum of "none" refuses it
 # outright.
 override _TCH_FLOOR = $(if $(filter none,$(4)),$(error $(1), which $(5) does not work with))$(if $(call _TCH_IS_OLDER,$(3),$(call _TCH_BASE,$(2))),$(error $(1), but $(call _TCH_KIND_NAME,$(2)) $(call _TCH_BASE,$(2)) or later is required))$(if $(call _TCH_IS_OLDER,$(3),$(4)),$(error $(1), but $(5) needs $(call _TCH_KIND_NAME,$(2)) $(4) or later))
 
@@ -368,15 +368,16 @@ override TCH_DRIVER_HAS_LINK_FLAG = $(if $(_TCH_LD_VAR),,$(if $(filter 1,$(shell
 override _TCH_BREAKS_LINK = $(call _TCH_LINK_BREAKS_IF,$(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(_TCH_LDFLAGS),$(1)))
 override _TCH_LINK_BREAKS_IF = $(if $(1),$(call _TCH_DIFFER,$(1),$(call _TCH_LINK_ERROR,$(call _TCH_FLAGS,$(_TCH_LINK)) $(_TCH_LDFLAGS),)))
 
-# Older GNU ld take unknown flags for others (-no-pie for -n -o -pie), so the
-# linker's help is searched instead. Help lines name a flag with one dash or
-# two, and may follow it with a comma, an "=" or a "[" for its value.
+# Older versions of GNU ld take unknown flags for others (-no-pie for
+# -n -o -pie), so the linker's help is searched instead. Help lines name a flag
+# with one dash or two, and may follow it with a comma, an "=", or a "[" for
+# its value.
 override TCH_LINKER_HAS_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) ! LC_ALL=C $(if $(_TCH_LD_VAR),$($(_TCH_LD_VAR)) --help,$(_TCH_LINK_COMMAND) -Wl$(TCH_COMMA)--help) 2>/dev/null | grep -qE '(^|[[:space:]])-?$(1)([[:space:],=[]|$$)'; echo $$?)),$(call _TCH_LD_FLAG,$(1)))
 
-# LLD lists no keywords in its help, and newer GNU ld stop at --version before
-# warning of unknown ones, so link nothing instead. Any mention of the keyword
-# counts, as gold does not call it an error, as does one of -z, which linkers
-# of other formats than ELF may not know.
+# LLD lists no keywords in its help, and newer versions of GNU ld stop at
+# --version before warning of unknown ones, so link nothing instead. Any
+# mention of the keyword counts, as gold does not call it an error, as does one
+# of -z, which linkers of other formats than ELF may not know.
 override TCH_LINKER_HAS_Z_FLAG = $(if $(filter 1,$(shell $(_TCH_SH) LC_ALL=C $(_TCH_LINK_COMMAND) $(call _TCH_LD_FLAG,-z $(1)) -o /dev/null 2>&1 >/dev/null | grep -qE '[^-[:alnum:]](-z|$(1))([^-[:alnum:]]|$$)'; echo $$?)),$(call _TCH_LD_FLAG,-z $(1)))
 
 override TCH_DRIVER_COMPILES_SOURCE = $(if $(filter 1,$(shell $(_TCH_SH) printf '%s\n' '$(subst ','\'',$(2))' | $(call _TCH_COMPILE,$(call _TCH_KEY,$(1)),-c -o /dev/null,-) && echo 1)),,$(error $(3)))
