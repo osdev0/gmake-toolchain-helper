@@ -232,4 +232,4 @@ files.
 ## Requirements
 
 GNU make 3.81 or later, a POSIX shell and utilities, such as `awk`, `grep`,
-`od`, and `sed`, with `mktemp`, and GCC or Clang, with GNU ld, gold, or LLD.
+`od`, and `sed`, and GCC or Clang, with GNU ld, gold, or LLD.

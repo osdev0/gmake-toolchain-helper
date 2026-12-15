@@ -10,7 +10,7 @@ endif
 override _TCH_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 
 # Some checks would pass anything without these.
-override _TCH_MISSING := $(shell for u in awk grep head mktemp od sed tail; do command -v $$u >/dev/null 2>&1 || echo $$u; done)
+override _TCH_MISSING := $(shell for u in awk grep head od sed tail; do command -v $$u >/dev/null 2>&1 || echo $$u; done)
 ifneq ($(_TCH_MISSING),)
     $(error The toolchain checks need $(_TCH_MISSING), which cannot be found)
 endif
@@ -18,11 +18,13 @@ endif
 # Shell code that starts each check: it undoes options such as -e and
 # pipefail, which the checks do not allow for, and makes a temporary directory,
 # $$t, which is the tools' TMPDIR too, as some leave files behind when killed
-# (GCC 4.8's collect2 does where a check stops reading it). Some shells only
-# run the EXIT trap at a signal that they trap, and the traps come first, as
-# the signal may come while the directory is made. Where it cannot be made, $$t
-# is empty and $$tmp_error says why.
-override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipefail; fi; t=; trap 'rm -rf "$$t"' EXIT; trap 'exit 1' HUP INT TERM; if tmp_error=$$(mktemp -d 2>&1); then t=$$tmp_error; TMPDIR=$$t; export TMPDIR; fi;
+# (GCC 4.8's collect2 does where a check stops reading it). POSIX has no
+# mktemp, so mkdir makes it, named after the shell's process, and a number
+# that goes up while the name is taken. Some shells only run the EXIT trap at a
+# signal that they trap, and the traps come first, as the signal may come while
+# the directory is made. Where it cannot be made, $$t is empty and $$tmp_error
+# says why.
+override _TCH_SH := set +eu; if (set +o pipefail) 2>/dev/null; then set +o pipefail; fi; t=; trap 'rm -rf "$$t"' EXIT; trap 'exit 1' HUP INT TERM; n=0; while :; do d=$${TMPDIR:-/tmp}/tch$$$$.$$n; if tmp_error=$$(mkdir -m 700 "$$d" 2>&1); then t=$$d; TMPDIR=$$t; export TMPDIR; break; fi; test -e "$$d" && test $$n -lt 99 || break; n=$$((n + 1)); done;
 
 # Checks that find no $$t would pass anything, or be left out.
 override _TCH_TMP_ERROR := $(shell $(_TCH_SH) test -n "$$t" || printf '%s\n' "$$tmp_error")
