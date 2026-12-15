@@ -107,14 +107,15 @@ they stand.
   It comes before the macros that probe the linker.
 - `$(call TCH_MIN_DRIVER_GNU_AS,minimum version)` checks the GNU as that each
   compiler runs.
-- `$(call TCH_TEST_LINK,[script])` links a test program, with a part from
-  each compiler, and stops where the linker links it wrongly, as some do
-  without failing, where the tools do not take it, or where it links only
-  without LTO. With `script`, it also checks that the linker follows linker
-  scripts. Where it links wrongly or not at all, as some linkers do with code
-  left to linker relaxation, each compiler is given what keeps it from
-  relaxing, `-Wa,-mno-relax` if it assembles with that, or else `-mno-relax`,
-  or both where only both do, where the program then links correctly.
+- `$(call TCH_TEST_LINK,[script],[failed-link retry flags])` links a test
+  program, with a part from each compiler, and stops where the linker links it
+  wrongly, as some do without failing, where the tools do not take it, or
+  where it links only without LTO. With `script`, it also checks that the
+  linker follows linker scripts. Where it links wrongly or not at all, each
+  compiler is given the first of the retry flags that it takes, or else all
+  of them, where the program then links correctly (e.g.
+  `-Wa$(TCH_COMMA)-mno-relax -mno-relax`, as some linkers misalign or do not
+  link code left to linker relaxation).
   Builds of other formats than ELF are not checked.
 - `$(call TCH_TEST_LINK_WITH,compiler,flags variable)` checks the same with
   the flags of a variable in place of the compiler's, for what the build
