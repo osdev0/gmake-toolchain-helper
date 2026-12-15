@@ -1,13 +1,14 @@
-# Part of gmake-toolchain-helper (see README.md): included by linker.mk for
-# each compiler whose flags enable LTO, which _TCH_D names, to have LTO keep to
-# the code model and the ABI that its flags give.
+# Part of gmake-toolchain-helper (see README.md): included by linker.mk and
+# link.mk for each compiler whose flags enable LTO, which _TCH_D names, to
+# give LTO what some Clangs leave out of their LTO objects, adding it to the
+# linker flags, and to _TCH_LTO_LDFLAGS.
 
 # $(call _TCH_LTO_GIVE,option) is what has the linker give LTO an option of
 # LLVM's, where LLD runs LTO or Clang links and hands the linker its plugin,
 # and $(call _TCH_LTO_ADD,option) adds it, once, however many compilers need
 # it, as LLVM takes it no more than once.
 override _TCH_LTO_GIVE = $(if $(_TCH_LLD_VERSION),$(if $(_TCH_LD_VAR),-mllvm=$(1),-Wl$(TCH_COMMA)-mllvm$(TCH_COMMA)$(1)),$(if $(_TCH_LD_VAR),,$(if $(filter yes1,$(_TCH_IS_CLANG_$(_TCH_LINK))$(call _TCH_LTO,$(_TCH_LINK_COMMAND))),-Wl$(TCH_COMMA)-plugin-opt=$(1))))
-override _TCH_LTO_ADD = $(if $(filter-out $(_TCH_LDFLAGS),$(1)),$(eval override $(_TCH_LDFLAGS_VAR) += $(1)))
+override _TCH_LTO_ADD = $(if $(filter-out $(_TCH_LDFLAGS),$(1)),$(eval override $(_TCH_LDFLAGS_VAR) += $(1))$(eval override _TCH_LTO_LDFLAGS += $(1)))
 unexport _TCH_LTO_GIVE _TCH_LTO_ADD
 
 # $(call _TCH_LTO_LACKS,name) is 1 if Clang leaves what the IR names so out of
@@ -15,14 +16,17 @@ unexport _TCH_LTO_GIVE _TCH_LTO_ADD
 override _TCH_LTO_LACKS = $(filter 1,$(shell $(_TCH_SH) $(call _TCH_COMPILE,$(_TCH_D),-S -emit-llvm -o -,) | awk '/^; ModuleID/{m=1} /"$(1)"/{c=1} END{print m && !c}'))
 unexport _TCH_LTO_LACKS
 
-# Clang 7 and older leave the code model out of LTO objects, which LTO then
-# compiles with its default, so give it to LTO, by LLVM's name for it, where
-# the IR does not hold it.
+# What Clang gives the compiler that it runs, under LLVM's names, which LTO is
+# given too where the IR lacks it: code-model=<name>, target-abi=<name>, and
+# mattr=<feature> for each feature of the target.
 ifeq ($(_TCH_IS_CLANG_$(_TCH_D)),yes)
-    override _TCH_D_CODE_MODEL := $(patsubst -mcmodel=%,%,$(lastword $(filter -mcmodel=%,$(call _TCH_CC,$(_TCH_D)) $(call _TCH_FLAGS,$(_TCH_D)))))
+    override _TCH_D_GIVEN := $(shell $(_TCH_SH) $(call _TCH_RUN,$(_TCH_D),$(call _TCH_FLAGS,$(_TCH_D)),,$(_TCH_PRINT_COMMANDS) -c -o /dev/null) 2>&1 | awk '/"-cc1"/ { for (i = 1; i <= NF; i++) { gsub(/"/, "", $$i); a[i] = $$i } for (i = 1; i <= NF; i++) { if (a[i] ~ /^-mcmodel=/) print "code-model=" substr(a[i], 10); else if (a[i] == "-mcode-model") print "code-model=" a[i + 1]; else if (a[i] == "-target-abi") print "target-abi=" a[i + 1]; else if (a[i] == "-target-feature") print "mattr=" a[i + 1] } }')
+
+    # Clang 7 and older leave the code model out of LTO objects, which LTO then
+    # compiles with its default.
+    override _TCH_D_CODE_MODEL := $(patsubst code-model=%,%,$(filter code-model=%,$(_TCH_D_GIVEN)))
     ifneq ($(_TCH_D_CODE_MODEL),)
         ifneq ($(call _TCH_LTO_LACKS,Code Model),)
-            override _TCH_D_CODE_MODEL := $(patsubst medlow,small,$(patsubst medany,medium,$(patsubst normal,small,$(patsubst extreme,large,$(_TCH_D_CODE_MODEL)))))
             # The plugin of Clang 6 leaves out a code model other than its
             # default, so that what then does not fit fails to link, but for
             # gold before 2.27, which truncates it without failing.
@@ -41,21 +45,13 @@ ifeq ($(_TCH_IS_CLANG_$(_TCH_D)),yes)
         endif
     endif
 
-    # Some Clangs leave the ABI out likewise, for the architectures that have
-    # these, and no linker mixes what LTO then compiles with the rest. Where
-    # the flags give none, it is the one that the compiler builds for by
-    # default, as its macros say. LTO is also given the extension that the ABI
-    # passes floating-point values in, as LLVM 9 ignores it otherwise.
-    override _TCH_D_ABI := $(patsubst -mabi=%,%,$(filter -mabi=lp64% -mabi=ilp32%,$(lastword $(filter -mabi=%,$(call _TCH_CC,$(_TCH_D)) $(call _TCH_FLAGS,$(_TCH_D))))))
-    ifeq ($(_TCH_D_ABI),)
-        override _TCH_D_ABI := $(shell $(_TCH_SH) $(call _TCH_COMPILE,$(_TCH_D),-dM -E,) | awk '$$2 == "__riscv_xlen" || $$2 == "__loongarch_grlen" { x = $$3 } $$2 == "__riscv_float_abi_soft" { k = 1 } $$2 == "__riscv_float_abi_single" { k = 1; f = "f" } $$2 == "__riscv_float_abi_double" { k = 1; f = "d" } $$2 == "__riscv_float_abi_quad" { k = 1; f = "q" } $$2 == "__riscv_abi_rve" { e = 1 } $$2 == "__loongarch_soft_float" { k = 1; f = "s" } $$2 == "__loongarch_single_float" { k = 1; f = "f" } $$2 == "__loongarch_double_float" { k = 1; f = "d" } END { if (x && k) print (x == 64 ? "lp64" : "ilp32") (e ? "e" : f) }')
-    endif
-    ifneq ($(_TCH_D_ABI),)
+    # Some Clangs leave the ABI out likewise, and no linker mixes what LTO then
+    # compiles with the rest. LLVM 9, which does, also ignores the features of
+    # the target that the IR gives, and compiles for none, dividing, for one,
+    # by calls to a runtime, so LTO is given those too.
+    ifneq ($(filter target-abi=%,$(_TCH_D_GIVEN)),)
         ifneq ($(call _TCH_LTO_LACKS,target-abi),)
-            $(call _TCH_LTO_ADD,$(call _TCH_LTO_GIVE,-target-abi=$(_TCH_D_ABI)))
-            ifneq ($(filter %f %d,$(_TCH_D_ABI)),)
-                $(call _TCH_LTO_ADD,$(call _TCH_LTO_GIVE,-mattr=+$(patsubst lp64%,%,$(patsubst ilp32%,%,$(_TCH_D_ABI)))))
-            endif
+            $(foreach o,$(filter target-abi=% mattr=%,$(_TCH_D_GIVEN)),$(call _TCH_LTO_ADD,$(call _TCH_LTO_GIVE,-$(o))))
         endif
     endif
 endif

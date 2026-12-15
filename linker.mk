@@ -82,5 +82,8 @@ ifeq ($(_TCH_LD_VAR),)
     endif
 endif
 
-# Give LTO what some Clangs leave out of LTO objects.
+# Give LTO what some Clangs leave out of LTO objects, which TCH_TEST_LINK gives
+# again for the flags as they then stand.
+override _TCH_LTO_TRACK := 1
+override _TCH_LTO_LDFLAGS :=
 $(foreach _TCH_D,$(_TCH_LTO_DRIVERS),$(eval include $(_TCH_DIR)lto.mk))

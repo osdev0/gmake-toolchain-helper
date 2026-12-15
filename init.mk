@@ -51,6 +51,8 @@ override _TCH_LD_BANNER :=
 override _TCH_LD_IS :=
 override _TCH_LD_KIND :=
 override _TCH_LLD_VERSION :=
+override _TCH_LTO_TRACK :=
+override _TCH_LTO_LDFLAGS :=
 override _TCH_TOOLS :=
 override _TCH_SCRIPT := 0
 

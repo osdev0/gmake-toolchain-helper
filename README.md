@@ -101,10 +101,8 @@ they stand.
   and not older than a minimum, the GNU ones by the release of GNU binutils,
   that the compiler runs the linker that `-fuse-ld` asks for, has Clang link
   where it would hand the link over to another compiler driver, and gives LTO
-  the code model that Clang leaves out of LTO objects, as before version 8,
-  and the ABI, given or the compiler's own, that some leave out for LoongArch
-  and RISC-V, with the extension that the ABI passes floating-point values in.
-  It comes before the macros that probe the linker.
+  what Clang leaves out of LTO objects, as Clang gives it to the compiler that
+  it runs. It comes before the macros that probe the linker.
 - `$(call TCH_MIN_DRIVER_GNU_AS,minimum version)` checks the GNU as that each
   compiler runs.
 - `$(call TCH_TEST_LINK,[script],[failed-link retry flags])` links a test
