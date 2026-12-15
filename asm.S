@@ -12,26 +12,35 @@
 #   define TCH_ALIGNED tch_aligned_cxx
 #endif
 
-    .section .text.tch_asm, "ax"
-    .globl TCH_ASM
+.section .text.tch_asm, "ax"
+.globl TCH_ASM
+.type TCH_ASM, %function
 TCH_ASM:
     nop
-    .p2align 6
+.size TCH_ASM, . - TCH_ASM
+.balign 64
 #ifndef TCH_LLD
-    .globl TCH_ALIGNED
+.globl TCH_ALIGNED
+.type TCH_ALIGNED, %function
 TCH_ALIGNED:
-#else
-tch_asm_aligned:
-#endif
     nop
+.size TCH_ALIGNED, . - TCH_ALIGNED
+#else
+.type tch_asm_aligned, %function
+tch_asm_aligned:
+    nop
+.size tch_asm_aligned, . - tch_asm_aligned
+#endif
 
 #ifdef TCH_LLD
-    .section .data.tch_asm, "aw"
-    .byte 1
-    .p2align 6
-    .globl TCH_ALIGNED
+.section .data.tch_asm, "aw"
+.byte 1
+.balign 64
+.globl TCH_ALIGNED
+.type TCH_ALIGNED, %object
 TCH_ALIGNED:
-    .byte 2
+.byte 2
+.size TCH_ALIGNED, . - TCH_ALIGNED
 #endif
 
-    .section .note.GNU-stack, "", %progbits
+.section .note.GNU-stack, "", %progbits
