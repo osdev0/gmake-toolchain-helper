@@ -1,27 +1,24 @@
 # gmake-toolchain-helper
 
-GNU make helpers for builds that compile and link freestanding programs with
+GNU make macros for builds that compile and link freestanding programs with
 GCC or Clang, in C, C++, or both, native or cross. They stop the build where
 the toolchain is one that it does not work with, or that would build it
 wrongly without failing, set Clang up for the target, probe the toolchain for
 flags, and rebuild what a change to the toolchain or the flags affects.
 
+They are those of
+[autoconf-toolchain-helper](https://github.com/osdev0/autoconf-toolchain-helper),
+by the same names, with the same arguments in the same order, but for those
+that only configure needs.
+
 ## Using it
 
-The build includes these files in turn:
-
-1. `init.mk`, once `CC`, `CFLAGS`, and `LDFLAGS`, and for C++ `CXX` and
-   `CXXFLAGS`, hold what the user gives, before the build adds its own flags.
-   It defines the macros, and gives Clang its target.
-2. `check.mk`, once the build has added its own flags. It stops the build where
-   the toolchain is one that the build does not work with.
-3. `link.mk`, if wanted, once the flags are final. It links a test program,
-   and stops the build where the linker links it wrongly, as some do without
-   failing, where one of the build's other commands does not take it, or where
-   it links only without LTO. With `TCH_LINKER_SCRIPT`, it also checks that the
-   linker follows linker scripts. Builds of other formats than ELF are not
-   checked.
-4. `records.mk`, once the variables that it records are final (see Records).
+The build includes `init.mk`, which defines the macros, and calls them in
+turn, `TCH_TOOLCHAIN` once its variables hold what the user gives, before it
+adds flags of its own, and `TCH_FLAGS` once it has. The macros that check
+stop the build, and those that probe expand to the flags that the toolchain
+takes, for the build to add. `records.mk` comes once the variables that it
+records are final (see Records).
 
 ```make
 CC := cc
@@ -29,15 +26,11 @@ CXX := c++
 CFLAGS := -g -O2 -pipe
 CXXFLAGS := $(CFLAGS)
 LDFLAGS :=
+OBJCOPY := objcopy
 
-override TCH_DRIVERS := CC CXX
-override TCH_ARCH := x86_64
-override TCH_TARGET_MACRO := __x86_64__
-override TCH_FORMAT := ELF
-override TCH_CLANG_TARGET := x86_64-unknown-none-elf
-override TCH_CLANG_LD := lld
-override TCH_LINKER_SCRIPT := 1
 include gmake-toolchain-helper/init.mk
+$(call TCH_TOOLCHAIN,CC,CFLAGS,,LDFLAGS,set CC and CXX to cross compilers,OBJCOPY,ELF,lld,CXX,CXXFLAGS)
+$(call TCH_COMPILER_VERSION,the kernel,12,16)
 
 override CFLAGS += \
     -ffreestanding \
@@ -52,13 +45,12 @@ override LDFLAGS += \
     -nostdlib \
     -static
 
-include gmake-toolchain-helper/check.mk
-
+$(call TCH_FLAGS,the kernel,x86_64,x86_64-unknown-none-elf,__x86_64__,-m64)
+$(call TCH_LINKER,8,2.38,2.38)
 override CFLAGS += $(call TCH_DRIVER_HAS_COMPILE_FLAG,CC,-mno-80387)
 override CXXFLAGS += $(call TCH_DRIVER_HAS_COMPILE_FLAG,CXX,-mno-80387)
 override LDFLAGS += $(call TCH_DRIVER_HAS_LINK_FLAG,-no-pie)
-
-include gmake-toolchain-helper/link.mk
+$(call TCH_TEST_LINK,script)
 
 override TCH_RECORDS := $(addprefix obj/,CC CXX CFLAGS CXXFLAGS LDFLAGS)
 include gmake-toolchain-helper/records.mk
@@ -67,167 +59,117 @@ obj/%.c.o: %.c obj/CC obj/CFLAGS
 	$(CC) $(CFLAGS) -c $< -o $@
 ```
 
-The checks need a working toolchain, so the build includes the files only for
-goals that build something, such as not for `clean`, and uses the macros and
-results under the same condition.
+The checks need a working toolchain, so the build includes `init.mk` and calls
+the macros only for goals that build something, such as not for `clean`.
 
-`init.mk` makes `CFLAGS`, `CXXFLAGS`, and `LDFLAGS` simply expanded. Names
-starting with `_TCH_` are private.
-
-## Settings
-
-None is required. They are set with `override`, so that neither the command
-line nor the environment changes them.
-
-Before including `init.mk`:
-
-- `TCH_DRIVERS`: the compiler drivers, `CC`, `CXX`, or both, by default `CC`.
-  `CC` takes `CFLAGS`, and `CXX` `CXXFLAGS`. `CXX` links where it is one, or
-  else `CC`, with `LDFLAGS`.
-- `TCH_CLANG_TARGET`: the target triple to give Clang (e.g.
-  `x86_64-unknown-none-elf`), by default its own.
-- `TCH_CLANG_LD`: the linker for Clang where the user picks none, as
-  `-fuse-ld` takes it (e.g. `lld`), as Clang's own default runs the system's
-  linker, which a cross build cannot use. By default, Clang's own.
-
-Before including `check.mk`:
-
-- `TCH_ARCH`: the name of the architecture to build for, for errors.
-- `TCH_TARGET_MACRO`: the macro that compilers for that architecture define,
-  as `NAME` or `NAME=VALUE` (e.g. `__x86_64__` or `__riscv_xlen=64`), which
-  drivers that are not given a target, as Clang is, have to define.
-- `TCH_TARGET_FLAGS`: the build's own flags that pick the architecture (e.g.
-  `-m32`), to look for the macro with where a driver does not take all of the
-  flags.
-- `TCH_FORMAT`: the object format to build, `ELF`, `PE`, or `Mach-O`, which
-  the objects that every driver compiles have to be of.
-- `TCH_CROSS_HINT`: what to tell the user where a driver targets another
-  architecture, such as how to pick a cross compiler.
-- `TCH_TOOLS`: the variables that hold the build's other commands (e.g.
-  `OBJCOPY` or `READELF`), of which those that read what it links have to take
-  it.
-- `TCH_MIN_GCC` and `TCH_MIN_CLANG`: the oldest versions of the drivers that
-  the build works with (e.g. `4.8`), or `none` for one that it does not work
-  with at all.
-- `TCH_MIN_DRIVER_GNU_AS`, `TCH_MIN_DRIVER_LD_BFD`, `TCH_MIN_DRIVER_LD_GOLD`,
-  and `TCH_MIN_DRIVER_LD_LLD`: the same for the GNU as, GNU ld, gold, and LLD
-  that the drivers run, the GNU ones by the release of GNU binutils (e.g.
-  `2.38`).
-- `TCH_MIN_LD_BFD`, `TCH_MIN_LD_GOLD`, and `TCH_MIN_LD_LLD`: the same for a
-  variable in `TCH_TOOLS` that holds GNU ld, gold, or LLD.
-- `TCH_MIN_GNU_`, `TCH_MIN_LLVM_`, and `TCH_MIN_NASM_`, followed by the name of
-  a variable in `TCH_TOOLS` (e.g. `TCH_MIN_GNU_OBJCOPY` or `TCH_MIN_NASM_NASM`):
-  the same for any other command of GNU binutils, LLVM, or nasm that it holds.
-
-Before including `link.mk`:
-
-- `TCH_LINKER_SCRIPT`: 1 if the build links with a linker script of its own,
-  for `link.mk` to check that the linker follows `KEEP` and sets symbols where
-  a script does, as some do not.
-
-Before including `records.mk`:
-
-- `TCH_RECORDS`: the files to make records in, each named after the variable
-  that it records (e.g. `$(addprefix obj/,CC CFLAGS LDFLAGS)`).
-
-## Results
-
-The drivers have to be GCC or Clang. `check.mk` has Clang link with the linker
-that `TCH_CLANG_LD` names unless the user picks another, adding what that takes
-to `LDFLAGS`. The linker has to be GNU ld, gold, or LLD where it links ELF
-objects. Where
-Clang leaves the code model that its flags give out of its LTO objects, as
-before version 8, or the ABI, that they give or else its default, as some do
-for LoongArch and RISC-V, `check.mk` adds what gives it to LTO to `LDFLAGS`,
-with the extension that the ABI passes floating-point values in. It refuses
-LTO with Clang 6 through gold before 2.27 where that code model is not the
-small one, which the plugin of Clang 6 leaves out, as such a gold then links
-what does not fit wrongly without failing.
-Where the linker misaligns or does not link code left to linker relaxation to
-align, `link.mk` adds what keeps it from relaxing to the flags of every
-driver, `-Wa,-mno-relax` if it assembles with that, or else `-mno-relax`, or
-both where only both do, if the test program, of which each driver compiles a
-part and assembles another, then links correctly.
-
-These are set for each driver in `TCH_DRIVERS`:
-
-- `TCH_CC_IS_CLANG` and `TCH_CXX_IS_CLANG`, by `init.mk`: 1 if the driver is
-  Clang, or else 0.
-- `TCH_CC_LTO` and `TCH_CXX_LTO`, by `check.mk`: 1 if the driver or its flags
-  enable LTO, or else 0.
+`TCH_TOOLCHAIN` makes the flags variables simply expanded. A comma in an
+argument is spelt `$(TCH_COMMA)`, as make splits arguments at commas (e.g.
+`-Wa$(TCH_COMMA)-misa-spec=2.2`). Names starting with `_TCH_` are private.
 
 ## Macros
 
-The macros probe the toolchain with the drivers and the flags as they stand
-where they are expanded. Those that take a driver take `CC` or `CXX`. Those
-that probe the linker go after `check.mk`, which picks Clang's. Those that
-expand to a flag expand to nothing where it is not supported, so they can
-stand as conditions. A comma in an argument is spelt `$(TCH_COMMA)`, as make
-splits arguments at commas (e.g. `-Wa$(TCH_COMMA)-misa-spec=2.2`).
+Those that take a compiler take the variable that holds it, as
+`TCH_TOOLCHAIN` names it (e.g. `CC` or `CXX`), and probe it with its flags as
+they stand.
 
-- `$(call TCH_DRIVER_HAS_COMPILE_FLAG,driver,flag)` expands to the flag if the
-  driver supports it when compiling, and it does not keep the driver from
-  compiling without LTO, where its flags enable LTO, or from assembling.
-- `$(call TCH_DRIVER_COMPILES_WITH,driver,flags)` expands to the flags if the
-  driver compiles with them, also as above, for flags that compilers do not
-  always name when they reject them (e.g. `-march=rv64imac_zicsr_zifencei`).
-- `$(call TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG,driver,flags)` expands to the
-  first of the flags, each a spelling of the same, that the driver supports
-  when compiling, as above (e.g. of `-mcmodel=medlow -mcmodel=small`).
-- `$(call TCH_DRIVER_HAS_LINK_FLAG,flag)` expands to the flag if the driver
-  that links supports it when linking.
-- `$(call TCH_LINKER_HAS_FLAG,flag)` expands to `-Wl,flag` if the linker
-  supports the flag.
-- `$(call TCH_LINKER_HAS_Z_FLAG,keyword)` expands to `-Wl,-z,keyword` if the
-  linker supports the keyword.
-- `$(call TCH_DRIVER_LINKS_WITH,flags)` expands to the flags if the driver that
-  links links a test program correctly with them, and the build's other
-  commands take it, for flags that change what is linked (e.g.
-  `-Wl,--pack-dyn-relocs=relr`), or to nothing for builds of other formats
-  than ELF.
+- `$(call TCH_TOOLCHAIN,compiler variable,C flags variable,[linker variable],linker flags variable,[wrong target hint],[tool variables],[object format],[Clang linker],[C++ compiler variable],[C++ flags variable])`
+  names the variables that hold the toolchain and its flags. Where no linker
+  is named, the compiler links, or the C++ compiler, where one is named. The
+  hint is what to tell the user where a compiler other than Clang targets
+  another architecture. The tools are the variables, whose names start as the
+  commands' do, of the nm, objcopy, objdump, readelf, size, and strip that the
+  build runs on what the linker links. The format, `ELF`, `PE`, or `Mach-O`,
+  is that of the objects that the compilers have to emit. The Clang linker is
+  what Clang links with where the flags pick none, as `-fuse-ld` takes it
+  (e.g. `lld`), as Clang's own default runs the system's linker, which a cross
+  build cannot use. It refuses compilers other than GCC and Clang. A C++ build
+  alone leaves the C compiler and its flags blank.
+- `$(call TCH_COMPILER_VERSION,what is built,minimum GCC version,[minimum Clang version])`
+  refuses compilers older than a minimum, or refused by a minimum of `none`.
+- `$(call TCH_FLAGS,what is built,architecture,[Clang triple],[architecture macro],[architecture flags])`
+  gives Clang the triple (e.g. `x86_64-unknown-none-elf`), ahead of its
+  flags, and checks that each compiler works with its flags, defines the
+  architecture macro, given as its name, with its value where that matters
+  (e.g. `__riscv_xlen 64`), unless it is empty, and emits objects of the
+  format that `TCH_TOOLCHAIN` names, going by an object that it compiles. The
+  architecture is its name for errors, and the architecture flags those of
+  the flags that pick it (e.g. `-m32`), with which a compiler that does not
+  take the others is checked for its macro. It has Clang link with the linker
+  that `TCH_TOOLCHAIN` names unless the flags pick another.
+- `$(call TCH_LINKER,[minimum LLD version],[minimum GNU ld version],[minimum gold version])`
+  checks that the linker is GNU ld, gold, or LLD, where the build is of ELF,
+  and not older than a minimum, the GNU ones by the release of GNU binutils,
+  that the compiler runs the linker that `-fuse-ld` asks for, has Clang link
+  where it would hand the link over to another compiler driver, and gives LTO
+  the code model that Clang leaves out of LTO objects, as before version 8,
+  and the ABI, given or the compiler's own, that some leave out for LoongArch
+  and RISC-V, with the extension that the ABI passes floating-point values in.
+  It comes before the macros that probe the linker.
+- `$(call TCH_MIN_DRIVER_GNU_AS,minimum version)` checks the GNU as that each
+  compiler runs.
+- `$(call TCH_TEST_LINK,[script])` links a test program, with a part from
+  each compiler, and stops where the linker links it wrongly, as some do
+  without failing, where the tools do not take it, or where it links only
+  without LTO. With `script`, it also checks that the linker follows linker
+  scripts. Where it links wrongly or not at all, as some linkers do with code
+  left to linker relaxation, each compiler is given what keeps it from
+  relaxing, `-Wa,-mno-relax` if it assembles with that, or else `-mno-relax`,
+  or both where only both do, where the program then links correctly.
+  Builds of other formats than ELF are not checked.
+- `$(call TCH_TEST_LINK_WITH,compiler,flags variable)` checks the same with
+  the flags of a variable in place of the compiler's, for what the build
+  compiles with those, and `$(call TCH_TEST_LINK_SCRIPT,compiler,script,sources,pattern)`
+  links sources of the build's own, compiled by the compiler as the test
+  program is, with its own linker script, the pattern being an extended
+  regular expression for what the script's assertions say.
+- `$(call TCH_DRIVER_HAS_COMPILE_FLAG,compiler,flag)`,
+  `$(call TCH_DRIVER_COMPILES_WITH,compiler,flags)` (for flags that compilers
+  do not always name when they reject them),
+  `$(call TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG,compiler,flags)` (of
+  spellings of the same, e.g. `-mcmodel=medlow -mcmodel=small`),
+  `$(call TCH_DRIVER_HAS_LINK_FLAG,flag)`, `$(call TCH_LINKER_HAS_FLAG,flag)`,
+  `$(call TCH_LINKER_HAS_Z_FLAG,keyword)`, and
+  `$(call TCH_DRIVER_LINKS_WITH,flags)` (for flags that change what is linked)
+  expand to the flags that the compiler or the linker takes, in the form that
+  the linker flags take them, or with which the test program still links
+  correctly, or else to nothing.
 - `$(call TCH_PACK_RELATIVE_RELOCS)` expands to the flags that pack relative
-  relocations, as RELR tables take a fraction of the room, where the linker
-  can, and the test program then still links correctly and is taken by the
-  build's other commands, as older ones do not know RELR, for ELF builds.
-- `$(call TCH_DRIVER_COMPILES_SOURCE,driver,source)` expands to 1 if the driver
-  compiles the source, given as its text, with its flags, for checks of the
-  build's own, such as that `-malign-double` aligns 64-bit types to 8 bytes,
-  which Clang before 9 takes and ignores. A `#` in it is spelt `\#`.
-- `$(call TCH_DRIVER_ELF_FLAGS,driver)` expands to the flags in the ELF header
-  of an object that the driver compiles with its flags, without LTO, in
-  hexadecimal (e.g. `0x00000041`), for checks of the build's own, such as
-  that Clang records the soft float ABI that `-mabi=lp64s` asks for, as Clang
-  16 does not.
-- `$(call TCH_TEST_LINK_SCRIPT,script,sources,pattern)` compiles sources of the
-  build's own with the driver that links and its flags, as the test program
-  is, links them with a linker script of the build's own, and expands to what
-  goes wrong, as an error to stop the build with, or else to nothing. The
-  pattern is an extended regular expression for what the script's assertions
-  say, which tells a link that goes wrong from one that fails.
-- `$(call TCH_TEST_LINK_WITH,driver,flags)`, after `link.mk`, checks the test
-  program as `link.mk` does with the flags in place of the driver's own, for
-  what the build compiles with those, and expands to what goes wrong, as an
-  error to stop the build with, or else to nothing, as for builds of other
-  formats than ELF.
-- `$(call TCH_PATH_CHARACTER,path,characters)` expands to the first of the
-  characters that the path holds, for a build to refuse paths that it cannot
-  take. The characters are words, a comma spelt `$(TCH_COMMA)`, a `#` `\#`,
-  and a `$` `$$`, and `space` and `tab` stand for those.
-- `$(call TCH_COMPILE,driver,flags)` expands to a shell command that compiles a
-  trivial source with the driver, its flags, and those given (e.g. `-S -o -`),
-  printing no diagnostics.
-- `$(call TCH_COMPILE_SOURCE,driver,flags,source)` does the same with another
-  source (e.g. `-`).
+  relocations where the linker can, and the test program still links
+  correctly.
+- `$(call TCH_DRIVER_COMPILES_SOURCE,compiler,source,error)` and
+  `$(call TCH_DRIVER_ELF_FLAGS,compiler,pattern,error)` stop with the error
+  where the compiler does not compile the source, given as its text, a `#`
+  spelt `\#`, or where the flags in the ELF header of an object that it
+  compiles, in hexadecimal (e.g. `0x00000041`), do not match a shell pattern,
+  for checks of the build's own.
+- `$(call TCH_TOOL,variable,what needs it,minimums)` checks a command that the
+  build runs against the minimum for what it is, given as words in pairs
+  (e.g. `GNU 2.38 LLVM 8`, `NASM 2.12`, or `LD 2.38 GOLD 2.38 LLD 8`), which
+  `none` refuses outright.
+- `$(call TCH_PATH_CHARACTER,what the path is,path,characters,what to do)`
+  stops where a path holds one of the characters, given as words, where
+  `space`, `tab`, and `newline` stand for those, a comma is spelt
+  `$(TCH_COMMA)`, a `#` `\#`, and a `$` `$$`.
+- `$(call TCH_COMPILE,compiler,flags)` expands to a shell command that compiles
+  a trivial source with the compiler, its flags, and those given (e.g.
+  `-S -o -`), printing no diagnostics, and
+  `$(call TCH_COMPILE_SOURCE,compiler,flags,source)` does the same with
+  another source (e.g. `-`), for checks of the build's own.
+
+## Results
+
+`TCH_TOOLCHAIN` sets `TCH_<compiler variable>_IS_CLANG` (e.g.
+`TCH_CC_IS_CLANG`) to `yes` or `no` for each compiler.
 
 ## Records
 
 `records.mk` makes each file in `TCH_RECORDS` a record of the variable that it
 is named after (e.g. `obj/CFLAGS` of `CFLAGS`), remade whenever that variable
-changes, for the files built with it to depend on. A record of a driver, or of
-a command in `TCH_TOOLS`, also holds the first line of its version, so that
-one replaced in place counts as changed. It leaves the default goal as it is,
-so it can be included ahead of the build's first rule, and without the other
-files.
+changes, for the files built with it to depend on. A record of a compiler, or
+of a command that `TCH_TOOLCHAIN` or `TCH_TOOL` checks, also holds the first
+line of its version, so that one replaced in place counts as changed. It
+leaves the default goal as it is, so it can be included ahead of the build's
+first rule, and without `init.mk`.
 
 ## Requirements
 

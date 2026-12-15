@@ -1,5 +1,6 @@
-# Part of gmake-toolchain-helper (see README.md): included by check.mk for each
-# variable in TCH_TOOLS, which _TCH_T names, to check its command.
+# Part of gmake-toolchain-helper (see README.md): TCH_TOOL, with the variable,
+# what needs it, and the minimums in _TCH_T, _TCH_T_WHAT, and _TCH_T_MINIMUMS,
+# which TCH_TOOLCHAIN also includes for each of its commands with no minimums.
 
 # Commands would then start with a flag, whose "-" make takes for the prefix
 # that ignores their failures.
@@ -7,21 +8,14 @@ ifeq ($(strip $($(_TCH_T))),)
     $(error $(_TCH_T) is empty)
 endif
 
-# Records of the command hold this.
+# Records of the command hold this, so that one replaced counts as changed.
 override _TCH_ID_$(_TCH_T) := $(shell { LC_ALL=C $($(_TCH_T)) --version || LC_ALL=C $($(_TCH_T)) -v || LC_ALL=C $($(_TCH_T)) --help; } 2>/dev/null </dev/null | head -n 1)
 
-# A linker is held to the floor of its kind, and other tools of GNU binutils,
-# LLVM, or nasm to that of the variable, which the build need not set.
-override _TCH_T_BANNER := $(shell { LC_ALL=C $($(_TCH_T)) --version || LC_ALL=C $($(_TCH_T)) -v || LC_ALL=C $($(_TCH_T)) --help; } 2>/dev/null </dev/null | sed -n $(_TCH_PROJECT_VERSION) | head -n 1)
-$(foreach v,TCH_MIN_GNU_$(_TCH_T) TCH_MIN_LLVM_$(_TCH_T) TCH_MIN_NASM_$(_TCH_T),$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
-override _TCH_T_WORDS := $(_TCH_ID_$(_TCH_T))
-override _TCH_T_LINKER := $(if $(filter GNU,$(firstword $(_TCH_T_WORDS))),$(patsubst ld,BFD,$(patsubst gold,GOLD,$(filter ld gold,$(word 2,$(_TCH_T_WORDS))))),$(if $(filter LLD,$(_TCH_T_WORDS)),LLD))
-override _TCH_T_MIN := $(if $(_TCH_T_BANNER),$(if $(_TCH_T_LINKER),$(TCH_MIN_LD_$(_TCH_T_LINKER)),$(TCH_MIN_$(firstword $(_TCH_T_BANNER))_$(_TCH_T))))
-override _TCH_T_NAME := $(if $(filter BFD,$(_TCH_T_LINKER)),GNU ld,$(if $(filter GOLD,$(_TCH_T_LINKER)),gold of binutils,$(if $(filter LLD,$(_TCH_T_LINKER)),LLD,$(patsubst NASM,nasm,$(patsubst GNU,GNU binutils,$(firstword $(_TCH_T_BANNER)))))))
-override _TCH_T_IS := The $(_TCH_T) command $($(_TCH_T)) is $(if $(_TCH_T_LINKER)$(filter NASM,$(firstword $(_TCH_T_BANNER))),,of )$(_TCH_T_NAME) $(word 2,$(_TCH_T_BANNER))
-ifeq ($(_TCH_T_MIN),none)
-    $(error $(_TCH_T_IS), which this build does not work with)
-endif
-ifneq ($(call _TCH_IS_OLDER,$(word 2,$(_TCH_T_BANNER)),$(_TCH_T_MIN)),)
-    $(error $(_TCH_T_IS): this build needs $(_TCH_T_NAME) $(_TCH_T_MIN) or later)
+# $(call _TCH_MINIMUM_OF,kind,minimums) is the minimum given for a kind, in
+# words in pairs (e.g. "GNU 2.38 LLVM 8"), or nothing.
+override _TCH_MINIMUM_OF = $(if $(2),$(if $(filter $(1),$(firstword $(2))),$(word 2,$(2)),$(call _TCH_MINIMUM_OF,$(1),$(wordlist 3,$(words $(2)),$(2)))))
+
+override _TCH_T_IS := $(call _TCH_TOOL_VERSION,$($(_TCH_T)))
+ifneq ($(_TCH_T_IS),)
+    $(call _TCH_FLOOR,$($(_TCH_T)) is $(call _TCH_KIND_OF,$(firstword $(_TCH_T_IS))) $(word 2,$(_TCH_T_IS)),$(firstword $(_TCH_T_IS)),$(word 2,$(_TCH_T_IS)),$(call _TCH_MINIMUM_OF,$(firstword $(_TCH_T_IS)),$(_TCH_T_MINIMUMS)),$(_TCH_T_WHAT))
 endif

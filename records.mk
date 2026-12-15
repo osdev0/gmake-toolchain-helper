@@ -2,6 +2,11 @@
 # that it records are final, it makes each file in TCH_RECORDS a record of the
 # variable that it is named after, remade when the variable changes.
 
+# Take no records from the environment.
+ifneq ($(filter undefined environment,$(origin TCH_RECORDS)),)
+    override TCH_RECORDS :=
+endif
+
 # The rules below would otherwise become the default goal where they come
 # first.
 override _TCH_DEFAULT_GOAL := $(.DEFAULT_GOAL)
