@@ -82,8 +82,9 @@ they stand.
   is that of the objects that the compilers have to emit. The Clang linker is
   what Clang links with where the flags pick none, as `-fuse-ld` takes it
   (e.g. `lld`), as Clang's own default runs the system's linker, which a cross
-  build cannot use. It refuses compilers other than GCC and Clang. A C++ build
-  alone leaves the C compiler and its flags blank.
+  build cannot use. It refuses compilers other than GCC and Clang, and those
+  and the LLVM tools older than the oldest that the helper works with (see
+  Requirements). A C++ build alone leaves the C compiler and its flags blank.
 - `$(call TCH_COMPILER_VERSION,what is built,minimum GCC version,[minimum Clang version])`
   refuses compilers older than a minimum, or refused by a minimum of `none`.
 - `$(call TCH_FLAGS,what is built,architecture,[Clang triple],[architecture macro],[architecture flags])`
@@ -173,4 +174,6 @@ first rule, and without `init.mk`.
 ## Requirements
 
 GNU make 3.81 or later, a POSIX shell and utilities, such as `awk`, `grep`,
-`od`, and `sed`, and GCC or Clang, with GNU ld, gold, or LLD.
+`od`, and `sed`, and GCC 4.8 or Clang 6 or later, with GNU ld, gold, or LLD 6
+or later, and of the LLVM tools that the checks know, those of LLVM 6 or
+later.

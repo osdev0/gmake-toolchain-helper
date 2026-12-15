@@ -43,6 +43,15 @@ define _TCH_NEWLINE
 
 endef
 
+# The oldest GCC, Clang, LLD, and other LLVM tools that the checks work with,
+# and $(call _TCH_BASE,kind) that of a kind of tool, as _TCH_PROJECT_VERSION
+# tells it, or nothing.
+override _TCH_BASE_GCC := 4.8
+override _TCH_BASE_CLANG := 6
+override _TCH_BASE_LLD := 6
+override _TCH_BASE_LLVM := 6
+override _TCH_BASE = $(if $(filter GCC CLANG LLD LLVM,$(1)),$(_TCH_BASE_$(1)))
+
 # What the macros set, before the build calls them.
 override _TCH_DRIVERS :=
 override _TCH_NAME :=
@@ -255,9 +264,10 @@ override _TCH_KIND_OF = $(if $(filter GNU LLVM,$(1)),of )$(call _TCH_KIND_NAME,$
 override _TCH_IS_OLDER = $(if $(1),$(if $(2),$(shell awk 'BEGIN{split("$(1)",a,".");split("$(2)",b,".");exit !(a[1]+0<b[1]+0||(a[1]+0==b[1]+0&&a[2]+0<b[2]+0))}' && echo 1)))
 
 # $(call _TCH_FLOOR,is,kind,version,minimum,what) stops where a minimum given
-# for a kind of tool refuses its version, saying what it is, such as "cc is GCC
-# 4.7", and what needs it. A minimum of none refuses it outright.
-override _TCH_FLOOR = $(if $(filter none,$(4)),$(error $(1), which $(5) does not work with))$(if $(call _TCH_IS_OLDER,$(3),$(4)),$(error $(1), but $(5) needs $(call _TCH_KIND_NAME,$(2)) $(4) or later))
+# for a kind of tool, or its base, refuses its version, saying what it is,
+# such as "cc is GCC 4.7", and what needs it. A minimum of none refuses it
+# outright.
+override _TCH_FLOOR = $(if $(filter none,$(4)),$(error $(1), which $(5) does not work with))$(if $(call _TCH_IS_OLDER,$(3),$(call _TCH_BASE,$(2))),$(error $(1), but $(call _TCH_KIND_NAME,$(2)) $(call _TCH_BASE,$(2)) or later is required))$(if $(call _TCH_IS_OLDER,$(3),$(4)),$(error $(1), but $(5) needs $(call _TCH_KIND_NAME,$(2)) $(4) or later))
 
 # A flag's name, up to any "=", with the dashes after the first optional, as
 # compilers leave the value out or spell the flag differently.

@@ -1,6 +1,6 @@
 # Part of gmake-toolchain-helper (see README.md): included by toolchain.mk for
-# each compiler, which _TCH_D names, to tell GCC from Clang, and refuse
-# others.
+# each compiler, which _TCH_D names, to tell GCC from Clang, and refuse others,
+# and those older than the base.
 
 # Commands would then start with a flag, whose "-" make takes for the prefix
 # that ignores their failures.
@@ -27,3 +27,4 @@ override _TCH_VERSION_$(_TCH_D) := $(shell $(call _TCH_CC,$(_TCH_D)) -dM -E -x $
 ifeq ($(_TCH_VERSION_$(_TCH_D)),)
     $(error $(_TCH_COMMAND_$(_TCH_D)) is neither GCC nor Clang)
 endif
+$(call _TCH_FLOOR,$(_TCH_COMMAND_$(_TCH_D)) is $(call _TCH_KIND_NAME,$(_TCH_KIND_$(_TCH_D))) $(_TCH_VERSION_$(_TCH_D)),$(_TCH_KIND_$(_TCH_D)),$(_TCH_VERSION_$(_TCH_D)),,)
