@@ -104,16 +104,8 @@ override _TCH_TEST = $(filter-out PASS,$(or $(shell $(_TCH_SH) \
 
 override TCH_DRIVER_LINKS_WITH = $(if $(1),$(if $(_TCH_LINKS_ELF),$(if $(call _TCH_TEST,$(1),$(_TCH_TEST_TOOLS),,),,$(1))))
 
-# LLD before 15 only knows --pack-dyn-relocs. A program that links a shared
-# library has to load too: glibc 2.36 and later refuse RELR tables unless the
-# program requires GLIBC_ABI_DT_RELR, which --pack-dyn-relocs leaves out, and
-# older ones refuse one that requires it, which GNU ld 2.38 has it do even of a
-# glibc that does not define it.
-override TCH_PACK_RELATIVE_RELOCS = $(call TCH_DRIVER_LINKS_WITH,$(call _TCH_RELR_LOADS,$(or $(call TCH_LINKER_HAS_Z_FLAG,pack-relative-relocs),$(if $(call TCH_LINKER_HAS_FLAG,--pack-dyn-relocs),-Wl$(TCH_COMMA)--pack-dyn-relocs=relr))))
-# $(call _TCH_RELR_LOADS,flags) is the flags where a trivial program linked
-# with them links no shared library, requires no GLIBC_ABI_DT_RELR, or links
-# only libcs that define it, or else nothing.
-override _TCH_RELR_LOADS = $(if $(1),$(if $(shell $(_TCH_SH) out=$$(printf 'int main(void) { return 0; }\n' | $(call _TCH_RUN,$(_TCH_LINK),$(call _TCH_FLAGS,$(_TCH_LINK)) $(LDFLAGS) $(1),-,-Wl$(TCH_COMMA)--trace) -w -o "$$t/out" 2>/dev/null) || { echo 1; exit; }; libs=$$(printf '%s\n' "$$out" | tr -d '()' | grep '\.so[.0-9]*$$'); test -n "$$libs" || { echo 1; exit; }; case '$(1)' in (*pack-dyn-relocs*) exit ;; esac; grep -q GLIBC_ABI_DT_RELR "$$t/out" || { echo 1; exit; }; for l in $$libs; do case $$l in (libc.so.*|*/libc.so.*) grep -q GLIBC_ABI_DT_RELR "$$l" || exit ;; esac; done; echo 1),$(1)))
+# LLD before 15 only knows --pack-dyn-relocs.
+override TCH_PACK_RELATIVE_RELOCS = $(call TCH_DRIVER_LINKS_WITH,$(or $(call TCH_LINKER_HAS_Z_FLAG,pack-relative-relocs),$(if $(call TCH_LINKER_HAS_FLAG,--pack-dyn-relocs),-Wl$(TCH_COMMA)--pack-dyn-relocs=relr)))
 
 # $(call _TCH_TEST_MESSAGE,result) is the error for what _TCH_TEST says.
 override _TCH_TEST_MESSAGE = $(if $(1),$(call _TCH_TEST_MESSAGE_OF,$(firstword $(1)),$(wordlist 2,$(words $(1)),$(1))))

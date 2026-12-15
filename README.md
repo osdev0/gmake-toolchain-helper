@@ -1,11 +1,10 @@
 # gmake-toolchain-helper
 
-GNU make helpers for builds that compile and link programs with GCC or Clang,
-in C, C++, or both, hosted or freestanding, native or cross. They stop the
-build where the toolchain is one that it does not work with, or that would
-build it wrongly without failing, set Clang up for the target, probe the
-toolchain for flags, and rebuild what a change to the toolchain or the flags
-affects.
+GNU make helpers for builds that compile and link freestanding programs with
+GCC or Clang, in C, C++, or both, native or cross. They stop the build where
+the toolchain is one that it does not work with, or that would build it
+wrongly without failing, set Clang up for the target, probe the toolchain for
+flags, and rebuild what a change to the toolchain or the flags affects.
 
 ## Using it
 
@@ -189,11 +188,7 @@ splits arguments at commas (e.g. `-Wa$(TCH_COMMA)-misa-spec=2.2`).
 - `$(call TCH_PACK_RELATIVE_RELOCS)` expands to the flags that pack relative
   relocations, as RELR tables take a fraction of the room, where the linker
   can, and the test program then still links correctly and is taken by the
-  build's other commands, as older ones do not know RELR, for ELF builds. For a
-  program that links a shared library, it expands to nothing where the program
-  would then not load, as with LLD before 15, which packs them without the
-  version that glibc 2.36 and later require, or where the program requires
-  that version of a glibc that does not define it, as GNU ld 2.38 has it do.
+  build's other commands, as older ones do not know RELR, for ELF builds.
 - `$(call TCH_DRIVER_COMPILES_SOURCE,driver,source)` expands to 1 if the driver
   compiles the source, given as its text, with its flags, for checks of the
   build's own, such as that `-malign-double` aligns 64-bit types to 8 bytes,
