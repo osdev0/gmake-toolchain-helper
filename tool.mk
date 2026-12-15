@@ -1,20 +1,17 @@
-# Part of gmake-toolchain-helper (see README.md). Included by check.mk once for
-# each variable in TCH_TOOLS, which _TCH_T names, to check the command that it
-# holds.
+# Part of gmake-toolchain-helper (see README.md): included by check.mk for each
+# variable in TCH_TOOLS, which _TCH_T names, to check its command.
 
-# Check that the variable is set, as make takes the flag that its commands
-# would then start with for one to ignore their failures.
+# Commands would then start with a flag, whose "-" make takes for the prefix
+# that ignores their failures.
 ifeq ($(strip $($(_TCH_T))),)
     $(error $(_TCH_T) is empty)
 endif
 
-# What the command says it is, which records of it hold.
+# Records of the command hold this.
 override _TCH_ID_$(_TCH_T) := $(shell { LC_ALL=C $($(_TCH_T)) --version || LC_ALL=C $($(_TCH_T)) -v || LC_ALL=C $($(_TCH_T)) --help; } 2>/dev/null </dev/null | head -n 1)
 
-# Check that it is not too old for the build if it is one of GNU binutils,
-# LLVM, or nasm, going by its banner: by the floor of the linker that it is, if
-# it is GNU ld, gold, or LLD, and else by that of the variable, where a floor
-# of none refuses it. The build need not set any.
+# A linker is held to the floor of its kind, and other tools of GNU binutils,
+# LLVM, or nasm to that of the variable, which the build need not set.
 override _TCH_T_BANNER := $(shell { LC_ALL=C $($(_TCH_T)) --version || LC_ALL=C $($(_TCH_T)) -v || LC_ALL=C $($(_TCH_T)) --help; } 2>/dev/null </dev/null | sed -n $(_TCH_PROJECT_VERSION) | head -n 1)
 $(foreach v,TCH_MIN_GNU_$(_TCH_T) TCH_MIN_LLVM_$(_TCH_T) TCH_MIN_NASM_$(_TCH_T),$(if $(filter undefined,$(origin $(v))),$(eval $(v) :=)))
 override _TCH_T_WORDS := $(_TCH_ID_$(_TCH_T))

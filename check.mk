@@ -1,6 +1,5 @@
-# Part of gmake-toolchain-helper (see README.md). Included after init.mk, once
-# the build has added its own flags, it has Clang link with the linker asked
-# for, and checks the toolchain for what the build does not work with.
+# Part of gmake-toolchain-helper (see README.md): included after init.mk, once
+# the build has added its own flags, it checks the toolchain.
 
 ifeq ($(origin _TCH_LINK),undefined)
     $(error init.mk must be included before check.mk)
@@ -9,9 +8,7 @@ endif
 $(foreach _TCH_D,$(TCH_DRIVERS),$(eval include $(_TCH_DIR)driver.mk))
 $(foreach _TCH_T,$(TCH_TOOLS),$(eval include $(_TCH_DIR)tool.mk))
 
-# The flag that picks the linker, which is --ld-path, of Clang's, over any
-# -fuse-ld. Have Clang link with the linker that the build names, if there is
-# none.
+# Clang's --ld-path wins over any -fuse-ld.
 override _TCH_LD_FLAGS := $(filter -fuse-ld=% --ld-path=%,$(_TCH_LINK_COMMAND))
 override _TCH_PICKS_LD := $(lastword $(or $(filter --ld-path=%,$(_TCH_LD_FLAGS)),$(_TCH_LD_FLAGS)))
 override _TCH_DEFAULT_LD :=
@@ -29,19 +26,17 @@ ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
 endif
 
 # Some drivers ignore -fuse-ld on some targets, so look for the name of the
-# linker asked for in the banner of the one that runs, on each use.
+# linker asked for, without any target or version (as in aarch64-linux-ld.bfd
+# or ld.lld-18), in the banner of the one that runs.
 override _TCH_FUSE_LD := $(filter -fuse-ld=%,$(_TCH_PICKS_LD) $(_TCH_DEFAULT_LD))
-# The name is the part after any target, as in aarch64-linux-ld.bfd, and before
-# any version, as in ld.lld-18.
 override _TCH_FUSE_LD_WORDS := $(subst -, ,$(notdir $(patsubst -fuse-ld=%,%,$(_TCH_FUSE_LD))))
 override _TCH_FUSE_LD_NAME := $(patsubst ld.%,%,$(firstword $(filter ld ld.%,$(_TCH_FUSE_LD_WORDS)) $(_TCH_FUSE_LD_WORDS)))
 # GNU ld calls itself ld, not bfd.
 override _TCH_LD_BANNER_NAME := $(patsubst bfd,ld,$(_TCH_FUSE_LD_NAME))
-# The banner of the linker that runs, from the linker itself, found in the
-# commands that the driver prints, as one too old for what the driver passes it
-# fails before giving one. GCC's collect2 prints the linker's command after its
-# own version, and Clang prints its commands quoted. The banner is taken from
-# the link itself if neither is found.
+# The banner is asked of the linker itself, found in the commands that the
+# driver prints (after collect2's version for GCC, quoted for Clang), as one
+# too old for what the driver passes fails before giving one, or else of the
+# link.
 override _TCH_LD_VERSION = $(shell $(_TCH_SH) ld=$$($(call _TCH_LINK_NOTHING,$(_TCH_LINK_COMMAND)) -v 2>&1 </dev/null | sed -n -e '/^collect2 version /{' -e n -e 's/^ *\([^ ]*\).*/\1/p' -e q -e '}' -e 's/^ "\([^"]*\)".*/\1/p' | tail -n 1); { test -n "$$ld" && LC_ALL=C "$$ld" --version </dev/null || $(call _TCH_LINK_NOTHING,$(_TCH_LINK_COMMAND)) </dev/null; } 2>/dev/null | head -n 1)
 override _TCH_RUNS_LD_NAMED = $(if $(1),$(shell $(_TCH_SH) ! printf '%s\n' '$(subst ',,$(_TCH_LD_VERSION))' | grep -qiE '(^|[^[:alnum:]])$(1)([^[:alnum:]]|$$)'; echo $$?),1)
 # A path can have any name, and ld is LLD on some systems, so look for what it
@@ -54,39 +49,33 @@ unexport _TCH_LD_VERSION _TCH_RUNS_LD_NAMED _TCH_RUNS_LD_LIKE _TCH_RUNS_FUSE_LD
 
 ifeq ($(TCH_$(_TCH_LINK)_IS_CLANG),1)
     # Clang hands freestanding links over to another compiler driver on some
-    # targets. Look for the linker flags being passed on as they are, which a
-    # linker Clang runs itself would be given translated, as the driver it
-    # picks need not be named "gcc" at all. The check is made again below, so
-    # it runs on each use.
+    # targets, which need not be named "gcc", so look for the linker flags
+    # being passed on as they are, rather than translated for a linker.
     override _TCH_LINKS_VIA_DRIVER = $(shell $(_TCH_SH) ! $(_TCH_LINK_COMMAND) -Wl,--version $(_TCH_PRINT_COMMANDS) 2>&1 | grep '^ "' | tail -n 1 | grep -q -- '-Wl,'; echo $$?)
     unexport _TCH_LINKS_VIA_DRIVER
 
     # If it does, or runs another linker, as Clang 10 and older do for RISC-V,
-    # link as for Linux on the same architecture, where Clang itself runs the
-    # linker asked for, and keep that target's configuration files out. The
-    # flag is looked for by compiling, as Clang does not link right yet.
+    # link as for Linux on the same architecture, where Clang runs the linker
+    # asked for itself, without that target's configuration files. The flag is
+    # probed by compiling, as Clang does not link right yet.
     ifneq ($(_TCH_LINKS_VIA_DRIVER)$(_TCH_RUNS_FUSE_LD),01)
         override LDFLAGS := \
             $(LDFLAGS) \
             -target $(firstword $(subst -, ,$(shell $($(_TCH_LINK)) -dumpmachine 2>/dev/null)))-linux-gnu \
             $(call TCH_DRIVER_HAS_COMPILE_FLAG,$(_TCH_LINK),--no-default-config)
 
-        # Check that this worked, as the linker flags would otherwise reach a
-        # compiler driver that knows nothing of them.
+        # The linker flags would otherwise reach a compiler driver that knows
+        # nothing of them.
         ifeq ($(_TCH_LINKS_VIA_DRIVER),1)
             $(error The compiler $(_TCH_COMMAND_$(_TCH_LINK)) still hands the link over to another compiler driver)
         endif
     endif
 endif
 
-# Whether the driver that links emits ELF objects, as the test program of
-# link.mk is an ELF one, and the build relies on how GNU ld, gold, and LLD link
-# those.
+# The test program of link.mk is an ELF one, and the linker checks are about
+# how GNU ld, gold, and LLD link ELF objects.
 override _TCH_LINKS_ELF := $(if $(filter ELF,$(_TCH_FORMAT_$(_TCH_LINK))),1)
 
-# Check that the linker that runs, if any, is a supported one, going by its
-# banner, where it links ELF objects, not too old for the build, or refused by
-# a minimum of none, and the one asked for.
 override _TCH_LD_BANNER := $(_TCH_LD_VERSION)
 override _TCH_LLD_VERSION := $(shell printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | sed -n 's/.*LLD \([0-9][0-9.]*\).*/\1/p')
 ifeq ($(_TCH_LINKS_ELF)$(_TCH_LLD_VERSION)$(shell $(_TCH_SH) printf '%s\n' '$(subst ',,$(_TCH_LD_BANNER))' | grep -qE '^(GNU (ld|gold) |$$)'; echo $$?),11)
@@ -119,8 +108,6 @@ ifneq ($(_TCH_LD_BANNER),)
     endif
 endif
 
-# The drivers whose flags enable LTO, whose LTO objects link.mk links the test
-# program with, and whether the driver that links links with LTO.
 override _TCH_LTO_DRIVERS := $(strip $(foreach d,$(TCH_DRIVERS),$(if $(filter 1,$(TCH_$(d)_LTO)),$(d))))
 override _TCH_LINK_LTO := $(call _TCH_LTO,$(_TCH_LINK_COMMAND))
 $(foreach _TCH_D,$(_TCH_LTO_DRIVERS),$(eval include $(_TCH_DIR)lto.mk))
